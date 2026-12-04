@@ -1,38 +1,119 @@
 \section{Stochastic Optimization}
 
-	Originated from "A stochastic Approximation Method."
-
-	Remember that in GD, we have an oracle. Now, our oracle will output noisy gradients. Suppose we have some distribution $D$ a set $Z$. We have access to a noisy oracle afor the gradient. 
-	\begin{equation}
-	  w \mapsto g(w, z), \quad z \sim D
-	\end{equation}
-	We assume that this is an unbiased estimator. 
-	\begin{equation}
-		\nabla f(w) = \mathbb{E}[g(w, z)]
-	\end{equation}
-
-	This suggests a natural iterative method, called SGD. 
+	Remember that in GD, we have an \hyperref[def:oracle]{oracle} $\mathcal{O}_f: S \to \mathcal{Y}$ that queries some information about $f$ at $s \in S$. This is precisely the gradient, but now we wish to transition to an oracle that outputs some noisy estimate of gradients.\footnote{In practice, this is done almost always since computing full gradients is too expensive.} Therefore, we need to introduce the measure-theoretic version of an oracle, called a \textit{stochastic oracle}. The source of randomness will come from some \hyperref[prob-def:probability-space]{probability space} $(Z, \mathcal{Z}, D)$, and every time we query from our oracle, we 
 	\begin{enumerate}
 	  \item Draw a fresh sample $z_k \sim D$ independent from all other $z_j$. 
-		\item Update $w_{k+1} = w_k - \eta_k g(w_k, z_k)$. 
+		\item Update $x_{k+1} = x_k - \eta_k g(x_k, z_k)$. 
 	\end{enumerate}
+	We formalize this. 
 
-	\begin{example}[Coordinate Descent]
-	  \label{ex:coordinate-descent}
-	  Computing the full gradient is expensive, so we compute one \hyperref[mv-def:partial-derivative]{partial derivative} at a time. So, our procedure is 
+	\begin{definition}[Stochastic Oracle]
+		\label{def:stochastic-oracle}
+		Let $(S, \mathcal{S})$ and $(Y, \mathcal{Y})$ be \hyperref[mt-def:measure-space]{measurable spaces}, and let $(Z, \mathcal{Z}, D)$ be a \hyperref[prob-def:probability-space]{probability space}. A \textbf{stochastic oracle}
 		\begin{enumerate}
-			\item Draw $i \sim \mathrm{Uniform}([d])$. 
-			\item $g(w, i) = d \partial_i f(w) e_i$. So we take the $i$th partial derivative, multiply it by $e_i$, and then multiply the whole thing by $d$. 
+			\item for a function $f: S \to \mathbb{R}$ is a pair 
+				\begin{equation}
+					(\mathcal{O}_f: S \times Z \to Y, D)
+				\end{equation}
+				where $G_f$ is \hyperref[mt-def:jointly-measurable]{jointly measurable}. 
+
+			\item for a \hyperref[def:function-class]{function class} $\mathcal{F} = \{f : S \to \mathbb{R}\}$ is a family of stochastic oracles
+				\begin{equation}
+					\mathcal{O} = \{(\mathcal{O}_f, D)\}_{f \in \mathcal{F}}
+				\end{equation}
 		\end{enumerate}
-		Then, 
+		To \textbf{query} the oracle at point $x \in S$, means to evaluate
 		\begin{equation}
-			\mathbb{E}[g(w, i)] = \frac{1}{d} \sum_{i=1}^d d \partial_i f(w) e_i = \sum_{i=1}^d \partial_i f(w) e_i = \nabla f(w)
+		  x \mapsto \mathcal{O}_f (x, z), \quad z \in D
 		\end{equation}
-	\end{example}
+		where every evaluation samples a fresh independent $z \in D$. 
+	\end{definition}
 
-	A more relevant example for data science. 
+	\begin{definition}[Stochastic First-Order Oracle]
+		\label{ex:stochastic-first-order-oracle}
+		Let $\mathcal{F}$ be the space of differentiable functions on $\mathbb{R}^d$. A \hyperref[def:stochastic-oracle]{stochastic oracle} $\mathcal{O} = \{(\mathcal{O}_f: \mathbb{R}^d \times Z \to \mathbb{R}^d, D)\}_{f \in \mathcal{F}}$ with $\mathcal{O}_f : \mathbb{R}^d \times Z \to \mathbb{R}^d$ is a \textbf{stochastic first-order oracle} if its purpose its to approximate some first order information. 
+		\begin{equation}
+			\mathcal{O}_f (x, z) \approx \big( f(x), \nabla f(x) \big)
+		\end{equation}
 
-	\begin{example}[Finite Sums]
+		We say it is 
+		\begin{enumerate}
+		  \item \textbf{unbiased} if for every $f \in \mathcal{F}$ and $x \in \mathbb{R}^d$, $\mathcal{O}_f(x, \cdot) \in L^1(D)$ and
+				\begin{equation}
+					\mathbb{E}_{z \sim D}\big[\mathcal{O}_f(x, z)\big] = \nabla f(x).
+				\end{equation}
+
+			\item \textbf{bounded variance} by $\sigma^2$ if, in addition, 
+				\begin{equation}
+					\mathbb{E}_{z \sim D}\big[\|\mathcal{O}_f(x, z) - \nabla f(x)\|^2\big] \leq \sigma^2
+					\quad \text{for all } x \in \mathbb{R}^d.
+				\end{equation}
+		\end{enumerate}
+	\end{definition}
+
+	Note that the unbiasedness may be a realistic assumption. TBD: cover ways in which we can justify this. 
+
+	\begin{definition}[Stochastic Oracle Algorithm]
+		\label{def:stochastic-algorithm}
+		Let $\mathcal{F}$ be a function class over measurable space $(S, \mathcal{S}) \subset \mathbb{R}^d$, $(Z, \mathcal{Z}, D)$ be a probability space, and $\mathcal{O} = \{(\mathcal{O}_f: S \times Z \to Y, D)\}_{f \in \mathcal{F}}$ be a stochastic oracle for $\mathcal{F}$ with answers in measurable space $(Y, \mathcal{Y})$, and fix $w_0 \in S$. A \textbf{stochastic $K$-query oracle algorithm} for $\mathcal{F}$ is an ordered tuple $\mathcal{A}_K = (\Phi_1, \ldots, \Phi_{K-1}, \Psi_K)$ consisting of 
+		\begin{enumerate}
+		  \item \textit{Query Rules}. The \textbf{query rules} are measurable functions that decide where the algorithm should evaluate the oracle next. 
+				\begin{equation}
+				  \Phi_k: (S \times Y)^k \to S, \quad k = 1, \ldots, K-1
+				\end{equation}
+
+			\item \textit{Output Rule}. The \textbf{output rule} is a measurable function that decides which point to return after collecting $K$ oracle responses. 
+				\begin{equation}
+				  \Psi_K : (S \times Y)^K \to S
+				\end{equation}
+		\end{enumerate}
+		Given $f \in \mathcal{F}$, the stochastic oracle algorithm generates the iterates 
+		\begin{align}
+			y_k & = \mathcal{O}_f (w_k, z_k), \qquad z_k \iidsim D \\ 
+			w_{k+1} & = \Phi_{k+1} (w_0, y_0, \ldots, w_k, y_k) 
+		\end{align}
+		and its \textbf{output} is 
+		\begin{equation}
+			w_{\mathcal{A}_k} (f) = \Phi_K (w_0, y_0, \ldots, w_{K-1}, y_{K-1})\footnote{We can think of this whole output as a random variable, since all of the $w_k, y_k$'s are random variables, and compositions of random variables are random variables.}
+		\end{equation}
+	\end{definition}
+
+	Note that a (deterministic) oracle $\mathcal{O}_f$ is the special case
+	$\mathcal{O}_f(x, z) = \mathcal{O}_f(x)$, where the answer does not depend on $z$.
+
+	\begin{definition}[Stochastic Gradient Descent]
+		\label{ex:sgd}
+		Let $\mathcal{O} = \{(\mathcal{O}_f, D)\}_{f \in \mathcal{F}}$ be a
+		\hyperref[ex:stochastic-first-order-oracle]{stochastic first-order oracle}, fix
+		$w_0 \in \mathbb{R}^d$ and step sizes $\alpha_0, \ldots, \alpha_{K-1} > 0$.
+		\textbf{Stochastic gradient descent (SGD)} is the
+		\hyperref[def:stochastic-algorithm]{stochastic $K$-query oracle algorithm}
+		$\mathcal{A}_K = (\Phi_1, \ldots, \Phi_{K-1}, \Psi_K)$ with
+		\begin{align}
+			\Phi_{k+1}(w_0, y_0, \ldots, w_k, y_k) & = w_k - \alpha_k y_k,
+			\qquad k = 0, \ldots, K-2, \\
+			\Psi_K(w_0, y_0, \ldots, w_{K-1}, y_{K-1}) & = w_{K-1} - \alpha_{K-1} y_{K-1}.
+		\end{align}
+		These rules are affine, hence continuous, hence measurable. The iterates satisfy
+		\begin{equation}
+			w_{k+1} = w_k - \alpha_k\, \mathcal{O}_f(w_k, z_k),
+			\qquad z_0, z_1, \ldots \overset{\text{i.i.d.}}{\sim} D,
+		\end{equation}
+		and the output is the last iterate,
+		$w_{\mathcal{A}_K}(f) = w_K := w_{K-1} - \alpha_{K-1}\, \mathcal{O}_f(w_{K-1}, z_{K-1})$.
+	\end{definition}
+
+  Now let's go back to \hyperref[def:gradient_descent]{gradient descent}. Usually, in machine learning, we are trying to optimize a parameteric model $\mathcal{P} = \{ \mathbb{P}_\theta \mid \theta \in \Theta\}$ over a dataset $\mathcal{D} = \{x_i\}_{i=1}^n$., For example, our estimator in the maximum-likelihood approach will be 
+  \begin{equation}
+    \delta(\mathcal{D}) = \argmax_{\theta} \log p(\mathcal{D} \mid \theta)
+  \end{equation}
+  i.e. we minimize the loss $L(\theta \mid \mathcal{D}) = -\log p(\mathcal{D} \mid \theta)$. If we assume that the samples are iid, then we can decompose the gradient as 
+  \begin{equation}
+    \nabla_\theta \log{p(\mathcal{D} \mid \theta)} = \sum_i \nabla_\theta \log{p(d_i \mid \theta)}
+  \end{equation}
+  which scales linearly with the size of a dataset. This is not scalable with extremely large datasets, and so we must remove this $O(n)$ term. Intuitively, we can think of approximating this gradient by taking a minibatch $b$ of $\mathcal{D}$ and computing the gradient only across that minibatch. 
+
+	\begin{example}[Minibatch Gradient Descent]
 	  \label{ex:finite-sums}
 	  Suppose we can write our loss as 
 		\begin{equation}
@@ -46,70 +127,23 @@
 		\begin{equation}
 			\mathbb{E}[g(w, i)] = \frac{1}{n} \sum_{i=1}^n \nabla f_i (w) = \nabla f(w)
 		\end{equation}
+
+    \begin{algorithm}[H]
+			\label{alg:stochastic-gradient-descent}
+			\begin{algorithmic}[1]  % The [1] adds line numbers
+				% Input/Output documentation
+				\Require{Function $L(\theta)$, initialization $\theta_0$, learning rate, batch size $b$, dataset $\mathcal{D}$}
+				\Procedure{StochasticGradientDescent}{$f, \theta_0, b$}
+					\State $\theta \gets \theta_0$ 
+					\While{not converged} 
+						\State Sample minibatch $\mathcal{B} \subset \mathcal{D}$. 
+						\State $\theta \gets \theta + \eta \nabla_\theta \log p(\mathcal{B} \mid \theta)$ \Comment{ascent on the log-likelihood}
+					\EndWhile
+					\State \Return $\theta$
+				\EndProcedure
+			\end{algorithmic}
+    \end{algorithm} 
 	\end{example}
-
-	\begin{example}[Stochastic Programming]
-	  \label{ex:stochastic-programming}
-	  In practice, we might have a continuous stream of data, so we consider the case of an infinite sum. Suppose we can write our loss as 
-		\begin{equation}
-			f(w) = \mathbb{E}_{z \sim D} [f(w, z)]
-		\end{equation}
-		Define 
-		\begin{equation}
-		  g(w, z) = \nabla_w f(w, z)
-		\end{equation}
-		Under mild assumptions,\footnote{Leibniz rule}
-		\begin{equation}
-			\mathbb{E}[g(w, z)] = \nabla f(w) 
-		\end{equation}
-	\end{example}
-
-	If we run SGD for a long time, we want to prove that the norm of the gradient will decrease in expectation. We used the \hyperref[thm:descent-lemma]{descent lemma} for GD, but we want to do this in expectation. We will take expectations conditioned on the past, i.e. 
-	\begin{equation}
-		\mathbb{E}[X \mid \mathcal{F}_k], \quad \mathcal{F}_k = \sigma(w_0, z_0, \ldots, z_{k-1})
-	\end{equation}
-	so that $w_k$ is $\mathcal{F}_k$-measurable, while the fresh sample $z_k$ is independent of $\mathcal{F}_k$ (and we take $\eta_k$ to be deterministic, or at least $\mathcal{F}_k$-measurable). 
-
-	Recall that if r.v. $Y$ is determined by $\mathcal{F}_k$, then the \textit{pull-out} property implies that 
-	\begin{equation}
-		\mathbb{E}[Y X_1 \mid \mathcal{F}_k] = Y \mathbb{E}[X_1 \mid \mathcal{F}_k]
-	\end{equation}
-
-	\begin{theorem}[Expected Descent]
-	  \label{thm:expected-descent}
-		Assume that $f: \mathbb{R}^d \to \mathbb{R}$ is $L$-smooth, and $f^\ast = \inf{f} > -\infty$. Further, $g: \mathbb{R}^d \times Z \to \mathbb{R}^d$ is our noisy gradient satisfies unbiasedness---$\mathbb{E}_z [g(w, z)] = \nabla f(w)$---and 
-		\begin{equation}
-			\mathbb{E}[ \|g(w, z) - \nabla f(w)\|^2 ] \leq \sigma^2 \quad \forall w \in \mathbb{R}^d
-		\end{equation}
-		Then, at each $k$, we have 
-		\begin{equation}
-			\mathbb{E}[f(w_{k+1}) \mid \mathcal{F}_k] \leq f(w_k) - \eta_k \big( 1  -\frac{L \eta_k}{2} \big) \|\nabla f(w_k)\|^2 + \frac{L \eta_k^2 \sigma^2}{2}
-		\end{equation}
-		Note that we are assuming that the $w_k$ is deterministic since we are conditioning on our past history $\mathcal{F}_k$. 
-	\end{theorem}
-	\begin{proof}
-	  Using Taylor's theorem, 
-		\begin{equation}
-			f(w_{k+1}) \leq f(w_k) - \eta_k \langle \nabla f(w_k), \underbrace{w_{k+1} - w_k}_{ = g(w_k, z_k) = g_k} \rangle + \frac{L \eta_k^2}{2} \| g_k\|^2
-		\end{equation}
-		If we just take expectations, then by linearity, we know that $\mathbb{E}[\langle \nabla f(w_k), g (w_k, z_k) \rangle]$. Just continue next class. 
-	\end{proof}
-
-
-
-
-
-  Now let's go back to \hyperref[def:gradient_descent]{gradient descent}. Usually, in machine learning, we are trying to optimize a parameteric model $\mathcal{P} = \{ \mathbb{P}_\theta \mid \theta \in \Theta\}$ over a dataset $\mathcal{D} = \{x_i\}_{i=1}^n$., For example, our estimator in the maximum-likelihood approach will be 
-  \begin{equation}
-    \delta(\mathcal{D}) = \argmax_{\theta} \log p(\mathcal{D} \mid \theta)
-  \end{equation}
-  i.e. we minimize the loss $L(\theta \mid \mathcal{D}) = -\log p(\mathcal{D} \mid \theta)$. 
-
-  If we assume that the samples are iid, then we can decompose the gradient as 
-  \begin{equation}
-    \nabla_\theta \log{p(\mathcal{D} \mid \theta)} = \sum_i \nabla_\theta \log{p(d_i \mid \theta)}
-  \end{equation}
-  which scales linearly with the size of a dataset. This is not scalable with extremely large datasets, and so we must remove this $O(n)$ term. Intuitively, we can think of approximating this gradient by taking a minibatch $b$ of $\mathcal{D}$ and computing the gradient only across that minibatch. 
 
   \begin{theorem}[Minibatch Gradient is an Unbiased Estimator]
     \label{thm:minibatch-gradient-is-an-unbiased-estimator}
@@ -126,25 +160,43 @@
     We use linearity of expectation for all $\mathcal{M} \subset \mathcal{D}$ of size $M$. 
   \end{proof} 
 
-  This also has the additional advantage of saving memory. You don't have to load in the gradients for the whole dataset (which may be a few TB), and can allocate just enough memory for each batch (perhaps a few GB). 
+	This also has the additional advantage of saving memory. You don't have to load in the gradients for the whole dataset (which may be a few TB), and can allocate just enough memory for each batch (perhaps a few GB). Even though these estimators are noisy, we get to do much more iterations and therefore have a faster net rate of convergence. But now we have an additional choice to make. What should our minibatch size be? It really depends on your hardware, but generally, 
+	\begin{enumerate}
+		\item A smaller batch size might mean more noisy estimates, and therefore may not converge. However, it tends to escape local minima better. 
+		\item A high batch size means more exact estimates, but it tends to get stuck in local minima.  
+	\end{enumerate}
+	You want to make sure that the batches fit into memory. 
 
-  \begin{algo}[Stochastic Gradient Descent]
-    \begin{algorithm}[H]
-    \label{alg:stochacistic-gradient-descent}
-    \begin{algorithmic}[1]  % The [1] adds line numbers
-      % Input/Output documentation
-      \Require{Function $L(\theta)$, initialization $\theta_0$, learning rate, batch size $b$, dataset $\mathcal{D}$}
-      \Procedure{StochasticGradientDescent}{$f, \theta_0, b$}
-        \State $\theta \gets \theta_0$ 
-        \While{not converged} 
-          \State Sample minibatch $\mathcal{B} \subset \mathcal{D}$. 
-          \State $\theta \gets \theta + \eta \nabla_\theta \log p(\mathcal{B} \mid \theta)$ \Comment{ascent on the log-likelihood}
-        \EndWhile
-        \State \Return $\theta$
-      \EndProcedure
-    \end{algorithmic}
-    \end{algorithm} 
-  \end{algo} 
+	\begin{example}[Coordinate/Block Gradient Descent]
+	  \label{ex:coordinate-descent}
+	  Computing the full gradient is expensive, so we compute one \hyperref[mv-def:partial-derivative]{partial derivative} at a time. So, our procedure is 
+		\begin{enumerate}
+			\item Draw $i \sim \mathrm{Uniform}([d])$. 
+			\item $g(w, i) = d \partial_i f(w) e_i$. So we take the $i$th partial derivative, multiply it by $e_i$, and then multiply the whole thing by $d$. 
+		\end{enumerate}
+		Then, 
+		\begin{equation}
+			\mathbb{E}[g(w, i)] = \frac{1}{d} \sum_{i=1}^d d \partial_i f(w) e_i = \sum_{i=1}^d \partial_i f(w) e_i = \nabla f(w)
+		\end{equation}
+	\end{example}
+
+	Though nobody really uses block gradient descent? 
+
+	\begin{example}[Stochastic Programming]
+	  \label{ex:stochastic-programming}
+	  In practice, we might have a continuous stream of data, so we consider the case of an infinite sum. Suppose we can write our loss as 
+		\begin{equation}
+			f(w) = \mathbb{E}_{z \sim D} [f(w, z)]
+		\end{equation}
+		Define 
+		\begin{equation}
+		  g(w, z) = \nabla_w f(w, z)
+		\end{equation}
+		Under mild assumptions,\footnote{Leibniz rule}
+		\begin{equation}
+			\mathbb{E}[g(w, z)] = \nabla f(w) 
+		\end{equation}
+	\end{example}
 
   \begin{example}[Linear Regression]
     \label{ex:linear-regression}
@@ -186,19 +238,38 @@
     \end{equation}
   \end{example} 
 
-  Even though these estimators are noisy, we get to do much more iterations and therefore have a faster net rate of convergence. But now we have an additional choice to make. What should our minibatch size be? 
-
-  \begin{heuristic}[Choosing Batch Size] 
-    It really depends on your hardware, but generally, 
-    \begin{enumerate}
-      \item A smaller batch size might mean more noisy estimates, and therefore may not converge. However, it tends to escape local minima better. 
-      \item A high batch size means more exact estimates, but it tends to get stuck in local minima.  
-    \end{enumerate}
-    You want to make sure that the batches fit into memory. 
-  \end{heuristic}
-
 \subsection{Convergence}
 
+	If we run SGD for a long time, we want to prove that the norm of the gradient will decrease in expectation. We used the \hyperref[thm:descent-lemma]{descent lemma} for GD, but we want to do this in expectation. We will take expectations conditioned on the past, i.e. 
+	\begin{equation}
+		\mathbb{E}[X \mid \mathcal{F}_k], \quad \mathcal{F}_k = \sigma(w_0, z_0, \ldots, z_{k-1})
+	\end{equation}
+	so that $w_k$ is $\mathcal{F}_k$-measurable, while the fresh sample $z_k$ is independent of $\mathcal{F}_k$ (and we take $\eta_k$ to be deterministic, or at least $\mathcal{F}_k$-measurable). 
+
+	Recall that if r.v. $Y$ is determined by $\mathcal{F}_k$, then the \textit{pull-out} property implies that 
+	\begin{equation}
+		\mathbb{E}[Y X_1 \mid \mathcal{F}_k] = Y \mathbb{E}[X_1 \mid \mathcal{F}_k]
+	\end{equation}
+
+	\begin{theorem}[Expected Descent]
+	  \label{thm:expected-descent}
+		Assume that $f: \mathbb{R}^d \to \mathbb{R}$ is $L$-smooth, and $f^\ast = \inf{f} > -\infty$. Further, $g: \mathbb{R}^d \times Z \to \mathbb{R}^d$ is our noisy gradient satisfies unbiasedness---$\mathbb{E}_z [g(w, z)] = \nabla f(w)$---and 
+		\begin{equation}
+			\mathbb{E}[ \|g(w, z) - \nabla f(w)\|^2 ] \leq \sigma^2 \quad \forall w \in \mathbb{R}^d
+		\end{equation}
+		Then, at each $k$, we have 
+		\begin{equation}
+			\mathbb{E}[f(w_{k+1}) \mid \mathcal{F}_k] \leq f(w_k) - \eta_k \big( 1  -\frac{L \eta_k}{2} \big) \|\nabla f(w_k)\|^2 + \frac{L \eta_k^2 \sigma^2}{2}
+		\end{equation}
+		Note that we are assuming that the $w_k$ is deterministic since we are conditioning on our past history $\mathcal{F}_k$. 
+	\end{theorem}
+	\begin{proof}
+	  Using Taylor's theorem, 
+		\begin{equation}
+			f(w_{k+1}) \leq f(w_k) - \eta_k \langle \nabla f(w_k), \underbrace{w_{k+1} - w_k}_{ = g(w_k, z_k) = g_k} \rangle + \frac{L \eta_k^2}{2} \| g_k\|^2
+		\end{equation}
+		If we just take expectations, then by linearity, we know that $\mathbb{E}[\langle \nabla f(w_k), g (w_k, z_k) \rangle]$. Just continue next class. 
+	\end{proof}
 
 
 \subsection{Momentum and Adaptive Methods}
