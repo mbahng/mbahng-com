@@ -1,16 +1,39 @@
 \section{Point Estimation}
 
-  Let's start with the most fundamental type of estimation. In point-estimation, we are interested in vector-valued estimates. We would like to construct an estimator $\delta$ that approximates the true parameter. 
-  \begin{equation}
-    \delta(\mathcal{D}) \approx \theta^\ast
-  \end{equation} 
+	The whole idea in point estimation is to construct some ``estimator'' that approximates some parameter of the distribution that our data generates. 
+	\begin{equation}
+	  \psi(X_1, \ldots, X_n) \approx \theta^\ast
+	\end{equation}
+
+  \begin{definition}[Estimand and Estimator]
+    \label{def:estimand-estimator}
+    Let $(X, \mathcal{A}, \mathcal{P})$ be a \hyperref[dt-def:statistical-model]{statistical model} and $(D, \mathcal{D})$ a measurable space. 
+    \begin{enumerate}
+      \item An \textbf{estimand} is a function $\psi: \mathcal{P} \to D$. When the model is parameterized by $\theta \mapsto \mathbb{P}_\theta$, a function $g: \Theta \to D$ defines an estimand if $g(\theta) = g(\theta^\prime)$ whenever $\mathbb{P}_\theta = \mathbb{P}_{\theta^\prime}$, in which case $\psi(\mathbb{P}_\theta) \coloneqq g(\theta)$ is well defined. 
+      \item An \textbf{estimator} of $\psi$ is a \hyperref[dt-def:statistic]{statistic} $T: (X, \mathcal{A}) \to (D, \mathcal{D})$, or more generally a randomized \hyperref[dt-def:decision-rule]{decision rule} with values in $D$. 
+    \end{enumerate}
+  \end{definition} 
+
+  Nothing in this definition says how good an estimator is, and different ways of measuring quality require different structure on $D$. A loss $L: \mathcal{P} \times D \to [0, +\infty]$ turns estimation into a \hyperref[dt-def:decision-problem]{statistical decision problem}, as in \hyperref[dt-ex:estimation-testing]{the estimation example}, and gives the finite-sample criteria of decision theory. A vector space structure on $D$ allows us to ask whether $T$ is unbiased. A metric on $D$, together with a sequence of models indexed by sample size, allows us to ask whether $T$ is consistent.
 
   \begin{definition}[Sampling Distribution]
-    The probability distribution of the random variable $\delta(\mathcal{D})$ is called the \textbf{sampling distribution}. 
-    \begin{enumerate}
-      \item The standard deviation of $\delta(\mathcal{D})$ is the \textbf{standard error}. 
-    \end{enumerate}
+    \label{def:sampling-distribution}
+    Let $(X, \mathcal{A}, \mathcal{P})$ be a \hyperref[def:statistical-model]{statistical model} and $T: (X, \mathcal{A}) \to (E, \mathcal{E})$ a \hyperref[def:statistic]{statistic}. For $\mathbb{P} \in \mathcal{P}$, the \textbf{sampling distribution} of $T$ under $\mathbb{P}$ is the \hyperref[prob-thm:pushforward]{pushforward measure} 
+    \begin{equation}
+      \mathbb{P}^T \coloneqq \mathbb{P} \circ T^{-1}, \qquad \mathbb{P}^T(B) = \mathbb{P}\big(T^{-1}(B)\big) \quad \text{for } B \in \mathcal{E}
+    \end{equation}
+    The family $\mathcal{P}^T \coloneqq \{ \mathbb{P}^T \colon \mathbb{P} \in \mathcal{P} \}$ is a statistical model on $(E, \mathcal{E})$, called the model \textbf{induced} by $T$. For a randomized \hyperref[def:decision-rule]{decision rule} $\varphi$, the sampling distribution under $\mathbb{P}$ is the pushforward $(\mathbb{P} \otimes \lambda) \circ \varphi^{-1}$ on $(D, \mathcal{D})$. 
   \end{definition}
+
+  The name reflects the frequentist interpretation: if we could repeatedly draw fresh datasets from $\mathbb{P}$ and compute $T$ on each, the values would be distributed according to $\mathbb{P}^T$. It should be kept distinct from two other distributions: the distribution $\mathbb{P}$ of the data itself, and, for i.i.d.\ samples, the empirical distribution of the observed data points. 
+
+  The induced model may lose \hyperref[def:identifiability]{identifiability}, since distinct $\mathbb{P}, \mathbb{P}^\prime \in \mathcal{P}$ can have $\mathbb{P}^T = \mathbb{P}^{\prime T}$. Whether passing from $\mathcal{P}$ to $\mathcal{P}^T$ loses information relevant to decisions is exactly the question of sufficiency. 
+
+  Sampling distributions also explain what risk depends on. For a nonrandomized rule $\varphi$, the change of variables formula gives 
+  \begin{equation}
+    r(\theta, \varphi) = \int_X L\big(\theta, \varphi(x)\big) \, \mathbb{P}_\theta(dx) = \int_D L(\theta, a) \, \mathbb{P}_\theta^\varphi(da)
+  \end{equation}
+  and the same holds for randomized rules with $(\mathbb{P}_\theta \otimes \lambda) \circ \varphi^{-1}$ in place of $\mathbb{P}_\theta^\varphi$. Therefore, the risk of a rule depends on the rule only through its family of sampling distributions: two rules with the same sampling distribution under every $\mathbb{P}_\theta$ have the same risk function.
 
   The $\theta^\ast$ may be treated as fixed (in frequentist regime) or random (Bayesian). So we must determine what makes an approximation good or bad. Two such measures are 
   \begin{equation}
@@ -21,45 +44,43 @@
     \mathbb{E} \big[ \| \theta^\ast - \delta(\mathcal{D}) \|^p \big]
   \end{equation} 
 
-  We would like the sampling distribution of our statistic to give us good estimate in two ways. $\delta(\mathcal{D})$ should not be too far off from the actual parameter $\theta^\ast$ (bias is small), and $\delta(\mathcal{D})$ should not fluctuate too widely (variance of $\theta^\ast$ should be small). 
+  We would like the sampling distribution of our statistic to give us good estimate in two ways. $\psi(X_1, \ldots, X_n)$ should not be too far off from the actual parameter $\theta^\ast$ (bias is small), and $\psi(X_1, \ldots, X_n)$ should not fluctuate too widely (variance of $\theta^\ast$ should be small). 
 
-  \begin{definition}[Bias on an Estimator]
-    The \textbf{bias} of an estimator is 
+  \begin{definition}[Bias of an Estimator]
+    \label{def:bias}
+    Let $(X, \mathcal{A}, \mathcal{P})$ be a \hyperref[dt-def:statistical-model]{statistical model}, $\psi: \mathcal{P} \to \mathbb{R}$ a real-valued \hyperref[def:estimand-estimator]{estimand}, and $T: X \to \mathbb{R}$ an \hyperref[def:estimand-estimator]{estimator} of $\psi$. For $\mathbb{P} \in \mathcal{P}$ with $\mathbb{E}_{\mathbb{P}}|T| < \infty$, the \textbf{bias} of $T$ at $\mathbb{P}$ is 
     \begin{equation}
-      \mathrm{Bias}(\delta) = \big| \theta^\ast -\mathbb{E}_{\mathcal{D}}[\delta(\mathcal{D})] \big|
+      \mathrm{Bias}_{\mathbb{P}}(T) \coloneqq \mathbb{E}_{\mathbb{P}}[T] - \psi(\mathbb{P})
     \end{equation}
-  \end{definition} 
+    The estimator $T$ is \textbf{unbiased} if $\mathrm{Bias}_{\mathbb{P}}(T) = 0$ for every $\mathbb{P} \in \mathcal{P}$. 
+  \end{definition}
 
   \begin{definition}[Variance of an Estimator]
-    The \textbf{variance} of an estimator is 
+    \label{def:variance}
+    Let $T: X \to \mathbb{R}$ be an \hyperref[def:estimand-estimator]{estimator}. For $\mathbb{P} \in \mathcal{P}$ with $\mathbb{E}_{\mathbb{P}}[T^2] < \infty$, the \textbf{variance} of $T$ at $\mathbb{P}$ is 
     \begin{equation}
-      \mathrm{Var}(\delta) = \mathbb{E} \big[ (\theta^\ast - \mathbb{E}_{\mathcal{D}}[\delta(\mathcal{D})])^2 \big]
+      \mathrm{Var}_{\mathbb{P}}(T) \coloneqq \mathbb{E}_{\mathbb{P}}\big[ (T - \mathbb{E}_{\mathbb{P}}[T])^2 \big]
     \end{equation}
   \end{definition}
 
-\subsection{Common Estimators} 
+  Note that the variance does not involve the estimand at all. It measures how much $T$ fluctuates around its own mean, while the \hyperref[def:bias]{bias} measures how far that mean is from the target. 
 
-  \begin{definition}[Sample Mean] 
+	Now we introduce the two most common estimators: the sample mean and sample variance. Note that they may or may not be a good estimator, depending on the distribution which we assume the $x_i$'s are coming from, whether they are independent, or other things.
+
+	\begin{example}[Sample Mean]
     The \textbf{sample mean} is the estimator 
     \begin{equation}
       \delta(\mathcal{D}) = \frac{x_1 + \ldots + x_n}{n}
     \end{equation} 
-    used to estimate the population mean.
-  \end{definition}
-
-  Note that this may or may not be a good estimator, depending on the distribution which we assume the $x_i$'s are coming from, whether they are independent, or other things.
-
-  \begin{lemma}[Mean]
-    The mean of $\overline{x}_n$ is $\mu$. 
+    used to estimate the population mean. The mean of $\overline{x}_n$ is $\mu$. 
     \begin{equation}
       \mu_{\overline{x}_n} = \mu
     \end{equation}
-  \end{lemma}
-  \begin{proof}
+		since 
     \begin{equation}
       \mathbb{E}[\overline{x}_n] = \mathbb{E} \bigg[ \frac{1}{n} \sum_{i=1}^n x_i \bigg] = \frac{1}{n} \sum_{i=1}^n \mathbb{E}[x_i] = \mathbb{E}[x] = \mu
     \end{equation}
-  \end{proof}
+	\end{example}
 
   \begin{lemma}[Variance]
     If the variance is finite and the samples are iid, then the variance of $\overline{x}_n$ is $\sigma^2 / n$, i.e. the standard error of $\overline{x}_n$ is $\sigma_{\overline{x}_n} = \sigma / \sqrt{n}$. 
@@ -169,10 +190,28 @@
 
 \subsection{Bias Variance Decomposition}  
 
-  The likelihood defines a proper loss function. Now let's try to parse the loss a bit more. It turns out that for a lot of popular loss functions, they generally decomposes into 
-  \begin{equation}
-    \text{Loss} = \text{Bias} + \text{Variance} + \text{Noise}
-  \end{equation} 
+  \begin{definition}[Mean Squared Error of an Estimator]
+    \label{def:mse}
+    Let $\psi: \mathcal{P} \to \mathbb{R}$ be a real-valued \hyperref[def:estimand-estimator]{estimand} and $T: X \to \mathbb{R}$ an estimator of $\psi$. The \textbf{mean squared error} of $T$ at $\mathbb{P} \in \mathcal{P}$ is 
+    \begin{equation}
+      \mathrm{MSE}_{\mathbb{P}}(T) \coloneqq \mathbb{E}_{\mathbb{P}}\big[ (T - \psi(\mathbb{P}))^2 \big] \in [0, +\infty]
+    \end{equation}
+  \end{definition}
+
+  All three quantities are functions on $\mathcal{P}$, since we do not know which distribution generated the data. They depend on $T$ only through its \hyperref[dt-def:sampling-distribution]{sampling distribution}, for example $\mathbb{E}_{\mathbb{P}}[T] = \int_{\mathbb{R}} t \, \mathbb{P}^T(dt)$. The \hyperref[def:mse]{mean squared error} is exactly the \hyperref[dt-def:risk-function]{risk} of $T$ under the squared loss $L(\mathbb{P}, a) = (a - \psi(\mathbb{P}))^2$, and \hyperref[def:bias]{unbiasedness} coincides with \hyperref[dt-def:risk-unbiased]{risk-unbiasedness} under this loss, as shown in \hyperref[dt-ex:unbiased-estimation-testing]{the unbiased estimation example}. 
+
+  \begin{theorem}[Bias-Variance Decomposition]
+    \label{thm:bias-variance-decomposition}
+    If $\mathbb{E}_{\mathbb{P}}[T^2] < \infty$, then 
+    \begin{equation}
+      \mathrm{MSE}_{\mathbb{P}}(T) = \mathrm{Var}_{\mathbb{P}}(T) + \mathrm{Bias}_{\mathbb{P}}(T)^2
+    \end{equation}
+  \end{theorem}
+  \begin{proof}
+    Write $T - \psi(\mathbb{P}) = \big(T - \mathbb{E}_{\mathbb{P}}[T]\big) + \mathrm{Bias}_{\mathbb{P}}(T)$ and expand the square. The cross term is $2 \, \mathrm{Bias}_{\mathbb{P}}(T) \, \mathbb{E}_{\mathbb{P}}\big[T - \mathbb{E}_{\mathbb{P}}[T]\big] = 0$. 
+  \end{proof}
+
+  The decomposition shows that an unbiased estimator need not have small risk: an estimator with a small bias and a much smaller variance can have lower mean squared error, which is the bias-variance tradeoff. For a vector-valued estimand $\psi: \mathcal{P} \to \mathbb{R}^k$, the bias is the vector $\mathbb{E}_{\mathbb{P}}[T] - \psi(\mathbb{P})$, the variance is replaced by the covariance matrix $\mathrm{Cov}_{\mathbb{P}}(T)$, and the same argument gives $\mathbb{E}_{\mathbb{P}} \| T - \psi(\mathbb{P}) \|_2^2 = \mathrm{tr} \, \mathrm{Cov}_{\mathbb{P}}(T) + \| \mathrm{Bias}_{\mathbb{P}}(T) \|_2^2$.
 
   This decomposition is by no means exact, but it \textit{generally} holds true. This is formalized by deriving an exact decomposition of the MSE loss. This is possible because the MSE loss allows us to get an $L^2$ space, which allows for orthogonal decompositions. Unfortunately, when you have other losses, this becomes much messier because the inner product structure is not there. 
 
