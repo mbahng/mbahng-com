@@ -9,21 +9,21 @@
     \begin{enumerate}
 			\item \textit{Input/Output Space}. $(X, \mathcal{X})$ is the \textbf{input space} and $(Y, \mathcal{Y})$ is the \textbf{output space}. We let $Z = X \times Y$ carry the product $\sigma$-algebra $\mathcal{X} \otimes \mathcal{Y}$. 
 
-			\item \textit{Pointwise Loss}. A \textbf{loss} is a $(\mathcal{Y} \otimes \mathcal{Y})$-measurable map $\ell: Y \times Y \to [0, +\infty]$, where $\ell(\hat{y}, y)$ is the cost of predicting $\hat{y}$ when the true output is $y$.\footnote{Note that this is \textit{not} the \hyperref[dt-def:decision-problem]{decision theoretic loss}.}
+			\item \textit{Pointwise Loss}. A \textbf{pointwise (learning) loss} is a $(\mathcal{Y} \otimes \mathcal{Y})$-measurable map $\ell: Y \times Y \to [0, +\infty]$, where $\ell(\hat{y}, y)$ is the cost of predicting $\hat{y}$ when the true output is $y$.\footnote{Note that this is \textit{not} the \hyperref[dt-def:decision-problem]{decision theoretic loss}.}
 
-			\item \textit{Conditional Risk}. Define the \textbf{conditional risk} 
+			\item \textit{Hypothesis}. A \textbf{hypothesis}, or \textbf{predictor}, is a measurable function $h: X \to Y$. 
     \end{enumerate}
   \end{definition}
 	\begin{proof}
 		The risk is well defined since the integrand is a nonnegative measurable function of $(x, y)$. Note that $R_{\mathbb{P}}(h)$ is a number attached to a \textit{fixed} predictor. It measures how well $h$ performs on a fresh example from $\mathbb{P}$, and involves no data. 
 	\end{proof}
 
-	Throughout, a dataset is written $D_n = \big((x_1, y_1), \ldots, (x_n, y_n)\big) \in Z^n$. The two most important measures of performance is the risk and the conditional risk. 
+	Throughout, a dataset is written $D_n = \big\{ (x_1, y_1), \ldots, (x_n, y_n) \big\} \in Z^n$. The two most important measures of performance is the risk and the conditional risk. 
 
 	\begin{definition}[Risk of a Hypothesis]
 		Given a learning problem $(X, Y, \ell)$, and a probability measure $\mathbb{P} \in \mathscr{P}(X \times Y)$, the \textbf{risk} of a predictor $h \in \mathcal{M}(X, Y)$ is 
 		\begin{equation}
-			R_{\mathbb{P}} : \mathcal{M}(X, Y) \to [0, +\infty], \quad R_{\mathbb{P}}(h) \coloneqq \int_Z \ell\big(h(x), y\big) \, \mathbb{P}\big(d(x, y)\big)
+			R_{\mathbb{P}} : \mathcal{M}(X, Y) \to [0, +\infty], \quad R_{\mathbb{P}}(h) \coloneqq \int_{X \times Y} \ell\big(h(x), y\big) \, \mathbb{P}\big(d(x, y)\big)
 		\end{equation}
 	\end{definition}
 
@@ -282,12 +282,16 @@
 	Let's give some examples of learning losses. 
 
 	\begin{example}[Learning Losses]
+		\label{ex:learning-losses}
 	  The following are losses. 
 		\begin{enumerate}
-			\item \textit{Squared Loss}. $\ell(\hat{y}, y) = (\hat{y} - y)^2$. 
+			\item \textit{Squared Loss}. $\ell(\hat{y}, y) = (\hat{y} - y)^2$ is used in regression.
 			\item \textit{0-1 Loss}. 
 			\item \textit{Absolute Loss}. 
-			\item \textit{Exponential Loss}. 
+			\item \textit{Exponential Loss}. $\ell(\hat{y}, y) = e^{-\hat{y} y}$ is used in binary classification. The \textbf{exponential risk} of $f$ is
+				\begin{equation}
+					R^{\mathrm{exp}}_{\mathbb{P}}(f) \coloneqq \int_Z e^{-y f(x)} \, \mathbb{P}\big(d(x, y)\big)
+				\end{equation}
 		\end{enumerate}
 	\end{example}
 
@@ -301,6 +305,7 @@
 	Ideally, we would like to find a hypothesis $\hat{h} \in \mathcal{H}$ that achieves a risk as close to the optimal loss, i.e. minimize our estimation error. This leads to our first decision loss. 
 
 	\begin{definition}[Excess Risk Loss]
+		\label{def:excess-learning-risk}
 		If $R^*_{\mathbb{P}}(\mathcal{H}) < \infty$, the \textbf{excess (learning) risk} is defined 
 		\begin{equation}
 			L(\mathbb{P}, h) = R_{\mathbb{P}}(h) - R^*_{\mathbb{P}}(\mathcal{H})
@@ -314,6 +319,7 @@
 	Another loss on $h$ over $\mathbb{P}$ might be to have a tolerance threshold $\epsilon$. 
 
 	\begin{definition}[Failure Loss]
+		\label{def:failure-loss}
 		The \textbf{$\epsilon$-failure (learning) risk} is defined
 		\begin{equation}
 			L_\epsilon(\mathbb{P}, h) = \mathbbm{1}\big[R_{\mathbb{P}}(h) > R^*_{\mathbb{P}}(\mathcal{H}) + \epsilon\big]
@@ -390,20 +396,37 @@
 
 	\begin{definition}[Empirical Risk]
 		\label{def:empirical-risk}
-		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{H}$ a hypothesis class. For sample $D_n = \{(x_1, y_1), \ldots, (x_n, y_n)\} \in Z^n$, let $\mathbb{P}_{D^n} = \frac{1}{m} \sum_{i=1}^m \delta_{(x_i, y_i)}$ be the \textit{empirical distribution}, and define the \textbf{empirical risk} 
-    \begin{equation}
-			R_{\mathbb{P}_{D^n}}(h) = \frac{1}{m} \sum_{i=1}^m \ell\big(h(x_i), y_i\big)
-    \end{equation}
-	\end{definition}
+		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{H}$ a hypothesis class. For sample $D_n = \{(x_1, y_1), \ldots, (x_n, y_n)\} \in Z^n$, let $\mathbb{P}_{D^n} = \frac{1}{m} \sum_{i=1}^m \delta_{(x_i, y_i)}$ be the \textit{empirical distribution}, and 
+		\begin{enumerate}
+		  \item define the \textbf{empirical risk} as 
+				\begin{equation}
+					R_{D^n}(h) \coloneqq \frac{1}{m} \sum_{i=1}^n \ell\big(h(x_i), y_i\big)
+				\end{equation}
 
-  \begin{definition}[Empirical Risk Minimization]
+			\item define the \textbf{optimal empirical risk} as 
+				\begin{equation}
+					R_{D^n}^\ast (\mathcal{H}) \coloneqq \inf_{h \in \mathcal{H}} R_{D^n} (h)
+				\end{equation}
+		\end{enumerate}
+	\end{definition} 
+
+	Therefore, we can break down our \hyperref[def:excess-learning-risk]{excess learning risk} as 
+	\begin{equation}
+		\underbrace{R_{\mathbb{P}}(h) - R_{\mathbb{P}}^\ast(\mathcal{H})}_{\text{excess risk}}
+		= \underbrace{R_{\mathbb{P}}(h) - R_{D^n}(h)}_{\text{generalization gap}}
+		+ \underbrace{R_{D^n}(h) - R_{D^n}^\ast(\mathcal{H})}_{\text{optimization error}}
+		+ \underbrace{R_{D^n}^\ast(\mathcal{H}) - R_{\mathbb{P}}^\ast(\mathcal{H})}_{\text{empirical vs.\ population optimum}}
+	\end{equation}
+	So if we can minimize all three terms, then this \textit{should} work. The most straightforward one is to try to minimize this empirical risk away. Therefore, we would like to find a learning algorithm that tries to minimize this optimization error over the empirical distribution. If this algorithm can always get within $\epsilon$ of the optimal loss, over \textit{all} empirical distributions, then we call this an \textit{approximate empirical risk minimizer}. If the algorithm can always find a hypothesis that minimizes the empirical risk of any empirical distribution, then we call this an \textit{empirical risk minimizer}. 
+
+  \begin{definition}[Empirical Risk Minimizer]
     \label{def:erm}
-		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{H}$ a hypothesis class. Given sequence $(\epsilon_n)_n$ with $\epsilon_n > 0$, a \hyperref[def:learning-algorithm]{learning algorithm} $A$ is an \textbf{$(\epsilon_n)$-approximate empirical risk minimizer} over $\mathcal{H}$ 
+		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{H}$ a hypothesis class. Given sequence $(\epsilon_n)_n$ with $\epsilon_n \geq 0$, a \hyperref[def:learning-algorithm]{learning algorithm} $A$ is an \textbf{$(\epsilon_n)$-approximate empirical risk minimizer} over $\mathcal{H}$ 
 		\begin{enumerate}
 		  \item if each $A_n$ takes values in $\mathcal{H}$, and 
 			\item For all $n \in \mathbb{N}$, 
 				\begin{equation}
-					R_{\mathbb{P}_{D^n}} \big(A_n(D_n, u)\big) \leq \inf_{h \in \mathcal{H}} R_{\mathbb{P}_{D^n}} (h) + \epsilon_n \quad \forall D^n \in Z^n, \; u \in U
+					R_{D^n} \big(A_n(D_n, u)\big) \leq R_{D^n}^\ast (\mathcal{H}) + \epsilon_n \quad \forall D^n \in Z^n, \; u \in U
 				\end{equation}
 		\end{enumerate}
     It is an \textbf{empirical risk minimizer (ERM)} if this holds with $(\epsilon_n) = (0)$. 
@@ -413,11 +436,11 @@
 
   \begin{example}[Algorithms over Threshold Classifiers]
     \label{ex:erm-thresholds}
-    Let $X = \mathbb{R}$ and $Y = \{-1, +1\}$ with the zero-one loss. For $a \in \mathbb{R}$, define the threshold classifier and the two constant classifiers 
+    Let $X = \mathbb{R}$ and $Y = \{-1, +1\}$ with the zero-one loss. Define our hypothesis class as $\mathcal{H} = \{ h_a \colon a \in \mathbb{R} \} \cup \{ h_+, h_- \}$, where 
     \begin{equation}
       h_a(x) = \begin{cases} +1 & \text{if } x \geq a \\ -1 & \text{if } x < a \end{cases}, \qquad h_+(x) = +1, \qquad h_-(x) = -1
     \end{equation}
-    and take the hypothesis class $\mathcal{H} = \{ h_a \colon a \in \mathbb{R} \} \cup \{ h_+, h_- \}$. The constants must be added separately, since every $h_a$ predicts $-1$ below $a$ and $+1$ above it, so no single threshold is constant on all of $\mathbb{R}$. For a dataset $D = \big((x_1, y_1), \ldots, (x_n, y_n)\big)$, write $p_D = \frac{1}{n} \#\{ i \colon y_i = +1 \}$ for the fraction of positive labels. Let's consider a few algorithms, all of which are deterministic and \hyperref[def:learning-algorithm]{proper}. 
+		For a dataset $D = \big((x_1, y_1), \ldots, (x_n, y_n)\big)$, write $p_D = \frac{1}{n} \#\{ i \colon y_i = +1 \}$ for the fraction of positive labels. Let's consider a few algorithms, all of which are deterministic and \hyperref[def:learning-algorithm]{proper}. 
     \begin{enumerate}
       \item \textit{Constant}. Let $A_n(D) = h_0$ for every dataset. This ignores the data entirely, and it is trivially measurable. Its empirical risk can be anything from $0$ to $1$, depending on whether the data happen to agree with the threshold at $0$. Under the zero-one loss, every algorithm satisfies $R_D(A_n(D)) - \inf_{h \in \mathcal{H}} R_D(h) \leq 1$, so every algorithm is a $1$-approximate \hyperref[def:erm]{empirical risk minimizer}. The tolerance is only informative when it is strictly less than $1$, and for the constant algorithm it cannot be improved: on a dataset where every label disagrees with $h_0$, the gap is exactly $1$. 
 
@@ -440,20 +463,80 @@
     Then $A = (A_n)_{n \geq 1}$ is a deterministic, \hyperref[def:learning-algorithm]{proper} learning algorithm, and it is an \hyperref[def:erm]{empirical risk minimizer} over $\mathcal{H}$. 
   \end{lemma}
   \begin{proof}
-    \textit{Well-definedness and ERM property}. For each dataset $D$, the set $\{ R_D(h_1), \ldots, R_D(h_N) \}$ is a finite subset of $[0, +\infty]$, so its minimum is attained, and the set of indices attaining it is a nonempty subset of $\{1, \ldots, N\}$, so $J(D)$ is well defined. By construction, $R_D(A_n(D)) = \min_{h \in \mathcal{H}} R_D(h)$ for every $D$, so the defining inequality of an empirical risk minimizer holds with $\epsilon_n = 0$ for all $n$. Each $A_n$ takes values in $\mathcal{H}$ and does not depend on any internal randomness. 
+		This is almost trivially a ERM since we are literally finding the function that minimizes the risk for each realized dataset $D$, so we are attaining the optimal risk every time. 
+		\begin{enumerate}
+		  \item \textit{Well-definedness and ERM property}. For each dataset $D$, the set $\{ R_D(h_1), \ldots, R_D(h_N) \}$ is a finite subset of $[0, +\infty]$, so its minimum is attained, and the set of indices attaining it is a nonempty subset of $\{1, \ldots, N\}$, so $J(D)$ is well defined. By construction, $R_D(A_n(D)) = \min_{h \in \mathcal{H}} R_D(h)$ for every $D$, so the defining inequality of an empirical risk minimizer holds with $\epsilon_n = 0$ for all $n$. Each $A_n$ takes values in $\mathcal{H}$ and does not depend on any internal randomness. 
 
-    \textit{Measurability}. Each map $D \mapsto R_D(h_j) = \frac{1}{n} \sum_{i=1}^n \ell(h_j(x_i), y_i)$ is measurable on $Z^n$, as a finite sum of compositions of measurable maps. For each $j$, the event 
-    \begin{equation}
-      \{ J(D) = j \} = \bigcap_{k < j} \big\{ R_D(h_j) < R_D(h_k) \big\} \cap \bigcap_{k > j} \big\{ R_D(h_j) \leq R_D(h_k) \big\}
-    \end{equation}
-    is a finite intersection of measurable sets, and hence measurable. Therefore, 
-    \begin{equation}
-      \ell\big(A_n(D)(x), y\big) = \sum_{j=1}^N \mathbbm{1}\big[ J(D) = j \big] \, \ell\big(h_j(x), y\big)
-    \end{equation}
-    is a finite sum of products of measurable functions of $(D, (x, y))$, which is the measurability required by \hyperref[def:learning-algorithm]{the definition of a learning algorithm}. 
+			\item \textit{Measurability}. Each map $D \mapsto R_D(h_j) = \frac{1}{n} \sum_{i=1}^n \ell(h_j(x_i), y_i)$ is measurable on $Z^n$, as a finite sum of compositions of measurable maps. For each $j$, the event 
+				\begin{equation}
+					\{ J(D) = j \} = \bigcap_{k < j} \big\{ R_D(h_j) < R_D(h_k) \big\} \cap \bigcap_{k > j} \big\{ R_D(h_j) \leq R_D(h_k) \big\}
+				\end{equation}
+				is a finite intersection of measurable sets, and hence measurable. Therefore, 
+				\begin{equation}
+					\ell\big(A_n(D)(x), y\big) = \sum_{j=1}^N \mathbbm{1}\big[ J(D) = j \big] \, \ell\big(h_j(x), y\big)
+				\end{equation}
+				is a finite sum of products of measurable functions of $(D, (x, y))$, which is the measurability required by \hyperref[def:learning-algorithm]{the definition of a learning algorithm}. 
+		\end{enumerate}
   \end{proof}
 
-  Why should ERM work? For a fixed $h$, the law of large numbers gives $R_S(h) \to R_{\mathbb{P}}(h)$. However, the output of ERM depends on the sample, so this pointwise convergence says nothing about it. The following example shows that ERM can fail completely. 
+	Therefore, if we have an approximate ERM, then we can bound the excess risk. 
+
+  \begin{theorem}[Excess Risk of ERM]
+    \label{thm:erm-uniform-deviation}
+    Let $\ell$ take values in $[0, +\infty)$, let $\mathcal{H}$ be a hypothesis class with $R_{\mathbb{P}}(h) < \infty$ for all $h \in \mathcal{H}$, and let $A$ be an $\varepsilon_m$-approximate \hyperref[def:erm]{empirical risk minimizer} over $\mathcal{H}$. Then for every sample $D$ and every $u$, 
+    \begin{equation}
+      R_{\mathbb{P}}\big(A_m(D, u)\big) - R^*_{\mathbb{P}}(\mathcal{H}) \leq 2 \sup_{h \in \mathcal{H}} \big| R_D(h) - R_{\mathbb{P}}(h) \big| + \varepsilon_m
+    \end{equation}
+  \end{theorem}
+  \begin{proof}
+		Write $\hat{h} = A_n(D, u)$. Then 
+		\begin{align}
+			R_{\mathbb{P}} (\hat{h}) & \leq R_D (\hat{h}) + | R_D (\hat{h}) - R_{\mathbb{P}} (\hat{h}) | \\ 
+															 & \leq R_D (\hat{h}) + \sup_{h \in \mathcal{H}} | R_D (\hat{h}) - R_{\mathbb{P}} (\hat{h}) |
+		\end{align}
+		But since $\hat{h}$ is an $\epsilon_n$-approximate ERM, it turns out that for any $h \in \mathcal{H}$, $R_D (\hat{h}) \leq R_D (h) + \epsilon_n$. So 
+		\begin{align}
+			R_{\mathbb{P}} (\hat{h}) & \leq R_D (h) + \epsilon_n + \sup_{h \in \mathcal{H}} | R_D (\hat{h}) - R_{\mathbb{P}} (\hat{h}) |, \quad \forall h \in \mathcal{H} \\ 
+															 & \leq R_D (h) - R_{\mathbb{P}} (h) + \epsilon_n + \sup_{h \in \mathcal{H}} | R_D (\hat{h}) - R_{\mathbb{P}} (\hat{h}) | + R_{\mathbb{P}} (h), \quad \forall h \in \mathcal{H} \\ 
+															 & \leq 2 \sup_{h \in \mathcal{H}} | R_D (\hat{h}) - R_{\mathbb{P}} (\hat{h}) | + \epsilon_n + R_{\mathbb{P}} (h), \quad \forall h \in \mathcal{H}
+		\end{align}
+		Since this holds for all $h$, we take the infimum over $\mathcal{H}$ to get the result. 
+  \end{proof}
+
+  The bound is deterministic, so all the probability lies in the uniform deviation $\sup_{h \in \mathcal{H}} |R_S(h) - R_{\mathbb{P}}(h)|$. Controlling this quantity, and understanding which classes $\mathcal{H}$ make it small, is the central problem of the theory that follows. Now let's talk about generalization. 
+
+  \begin{definition}[Generalization]
+    \label{def:generalization}
+    Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{P} \subseteq \mathscr{P}(Z)$ a class of distributions. 
+		\begin{enumerate}
+			\item The \textbf{generalization gap} of a \hyperref[def:learning-algorithm]{learning algorithm} $A$ on a dataset $D \in Z^n$ tell us the difference between our emprirical risk over dataset $D$ and our true risk over the true measure $\mathbb{P}$. 
+				\begin{equation}
+					\Delta_{\mathbb{P}}(D, u) \coloneqq R_{\mathbb{P}}\big(A_n(D, u)\big) - R_D\big(A_n(D, u)\big)
+				\end{equation}
+
+			\item We say that $A$ \textbf{generalizes} with respect to $\mathcal{P}$ if for every $\mathbb{P} \in \mathcal{P}$ and every $\epsilon > 0$, 
+				\begin{equation}
+					\lim_{n \to \infty} \big(\mathbb{P}^{\otimes n} \otimes \lambda\big)\Big( \big\{ (D, u) \colon |\Delta_{\mathbb{P}}(D, u)| > \epsilon \big\} \Big) = 0\footnote{This is basically like convergence in probability, though as $n$ changes the random variables $D$ live in different spaces $Z^n$.}
+				\end{equation}
+		\end{enumerate}
+  \end{definition}
+
+  Generalization says that the empirical risk of the learned predictor is a reliable estimate of its true risk, but not that this risk is small, which is the role of the ERM. 
+
+	\begin{example}[Constant Threshold Algorithm Generalizes]
+		Let $(\mathbb{R}, \{\pm1\}, \ell)$ be a learning problem with $\ell$ being the zero-one loss. Define our hypothesis class as $\mathcal{H} = \{ h_a \colon a \in \mathbb{R} \} \cup \{ h_+, h_- \}$, where 
+    \begin{equation}
+      h_a(x) = \begin{cases} +1 & \text{if } x \geq a \\ -1 & \text{if } x < a \end{cases}, \qquad h_+(x) = +1, \qquad h_-(x) = -1
+    \end{equation}
+		Then, the constant algorithm $A_n(D) = h_0$ generalizes w.r.t. $\mathscr{P}(X \times Y)$ since by the \hyperref[prob-thm:strong-law-of-large-numbers]{strong law of large numbers}, for any $\mathbb{P} \in \mathscr{P}(X \times Y)$, 
+		\begin{align}
+			\lim_{n \to +\infty} \hat{R}_D (A_n, D) & = \lim_{n \to +\infty} \hat{R}_D (h_0) \\ 
+																							& = \lim_{n \to +\infty} \frac{1}{n} \sum_{i=1}^n \ell (h_0(x_i), y_i) \\
+																							& = \mathbb{E}_{\mathbb{P}} \big[ \ell(h_0(X), Y) \big] = R_{\mathbb{P}}(h_0)
+		\end{align}
+	\end{example}
+
+	So, the constant threshold algorithm generalizes, though the optimization error is small. On the other hand, the following algorithm that memorizes the algorithm is an emiprical risk minimizer, though it does not generalize. 
 
   \begin{example}[Memorization]
     \label{ex:memorization}
@@ -470,33 +553,3 @@
 
   The failure in \hyperref[ex:memorization]{the memorization example} is that empirical risk is a good estimate of true risk for each fixed $h$, but not uniformly over $\mathcal{H}$. If the estimate is good uniformly, ERM succeeds. 
 
-  \begin{theorem}[Excess Risk of ERM]
-    \label{thm:erm-uniform-deviation}
-    Let $\ell$ take values in $[0, +\infty)$, let $\mathcal{H}$ be a hypothesis class with $R_{\mathbb{P}}(h) < \infty$ for all $h \in \mathcal{H}$, and let $A$ be an $\varepsilon_m$-approximate \hyperref[def:erm]{empirical risk minimizer} over $\mathcal{H}$. Then for every sample $S$ and every $u$, 
-    \begin{equation}
-      R_{\mathbb{P}}\big(A_m(S, u)\big) - R^*_{\mathbb{P}}(\mathcal{H}) \leq 2 \sup_{h \in \mathcal{H}} \big| R_S(h) - R_{\mathbb{P}}(h) \big| + \varepsilon_m
-    \end{equation}
-  \end{theorem}
-  \begin{proof}
-    Write $\hat{h} = A_m(S, u)$ and $\Delta = \sup_{h \in \mathcal{H}} |R_S(h) - R_{\mathbb{P}}(h)|$. If $\Delta = \infty$ there is nothing to prove. Otherwise, for any $h \in \mathcal{H}$, 
-    \begin{equation}
-      R_{\mathbb{P}}(\hat{h}) \leq R_S(\hat{h}) + \Delta \leq R_S(h) + \varepsilon_m + \Delta \leq R_{\mathbb{P}}(h) + \varepsilon_m + 2 \Delta
-    \end{equation}
-    where the middle inequality uses the definition of an $\varepsilon_m$-approximate ERM. Taking the infimum over $h \in \mathcal{H}$ gives the claim. 
-  \end{proof}
-
-  The bound is deterministic, so all the probability lies in the uniform deviation $\sup_{h \in \mathcal{H}} |R_S(h) - R_{\mathbb{P}}(h)|$. Controlling this quantity, and understanding which classes $\mathcal{H}$ make it small, is the central problem of the theory that follows.
-
-  \begin{definition}[Generalization]
-    \label{def:generalization}
-    Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{P} \subseteq \mathscr{P}(Z)$ a class of distributions. The \textbf{generalization gap} of a \hyperref[def:learning-algorithm]{learning algorithm} $A$ on a dataset $D \in Z^n$ is 
-    \begin{equation}
-      \Delta_{\mathbb{P}}(D, u) \coloneqq R_{\mathbb{P}}\big(A_n(D, u)\big) - R_D\big(A_n(D, u)\big)
-    \end{equation}
-    and $A$ \textbf{generalizes} with respect to $\mathcal{P}$ if for every $\mathbb{P} \in \mathcal{P}$ and every $\epsilon > 0$, 
-    \begin{equation}
-      \lim_{n \to \infty} \big(\mathbb{P}^{\otimes n} \otimes \lambda\big)\Big( \big\{ (D, u) \colon |\Delta_{\mathbb{P}}(D, u)| > \epsilon \big\} \Big) = 0
-    \end{equation}
-  \end{definition}
-
-  Generalization says that the empirical risk of the learned predictor is a reliable estimate of its true risk, but not that this risk is small: the constant algorithm of \hyperref[ex:erm-thresholds]{the threshold example} generalizes by the law of large numbers, since its output does not depend on the data, yet its risk may be far from optimal. Conversely, the memorizer of \hyperref[ex:memorization]{the memorization example} has empirical risk $0$ and true risk $\frac{1}{2}$, so it fails to generalize. For an empirical risk minimizer, however, the empirical risk of the output is at most that of every hypothesis in $\mathcal{H}$, so generalization is the only remaining obstacle to learning.

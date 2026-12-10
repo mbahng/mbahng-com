@@ -1,136 +1,179 @@
 \section{Boosting}
 
-	The inspiration behind boosting is that we want to combine a bunch of ``weak models'' into a ``strong model.'' It starts off with the \textit{weak learning assumption}, which we introduce in the context of classification with the misclassification loss function. It is actually a specific case of PAC learners. 
+	The inspiration behind boosting is that we want to combine a bunch of ``weak'' learning algorithms into a strong---aka PAC---learning algorithm. It starts with the \textit{weak learning assumption}, which we introduce for binary classification with the $0$-$1$ loss. Colloquially, a weak learner is an algorithm that is only guaranteed to do slightly better than random guessing, whereas a strong (PAC) learner is guaranteed to achieve arbitrarily small risk. The question is then: can we turn a weak learner into a strong one? The idea is to run the weak learner repeatedly on reweighted versions of the data, obtaining weak hypotheses $h_1, \ldots, h_T$, and combine them as
+	\begin{equation}
+		f = \operatorname{sign}\Big( \sum_{t=1}^T \alpha_t h_t \Big)
+	\end{equation}
+	with weights $\alpha_t \in \mathbb{R}$. Say that the weak learners output functions $h \in \mathcal{B}$ for some hypothesis class $\mathcal{B}$. In order to take linear combinations of them, our boosting algorithm really outputs functions lying in $\operatorname{span}(\mathcal{B} \cup \{1\})$ but in general not in $\mathcal{B}$. This motivates the definition. 
 
-  \begin{definition}[Weak Learner]
-    \label{def:weak-learner}
-    A \textbf{weak learner} is an algorithm that learns a function class $\mathcal{H}$ with parameter $\delta > 0$ if there exists an $\gamma > 0$ and the algorithm can find a $f \in \mathcal{H}$ s.t. 
-    \begin{equation}
-      \mathbb{P}[ R(f) < 1/2 - \gamma] \geq 1 - \delta
-    \end{equation}
-    for some $\delta > 0$, where $\gamma$ is considered our edge. Another way to write it is that with probability of at least $1 - \delta$, we can find a function $f$ s.t. 
-    \begin{equation}
-      \mathbb{P}_{x, y \sim \mathcal{X} \times \mathcal{Y}} [f(x) \neq y] < 1/2 - \gamma 
-    \end{equation}
-    This essentially means that given some $\gamma$ that measures how good our target predictor is compared to random guessing, the probability that we can find such a predictor with this edge is $1 - \delta$. Furthermore, this case must hold true for all distributions $P \sim \mathcal{X} \times \mathcal{Y}$. 
-  \end{definition}
+	\begin{definition}[Base Class]
+		\label{def:base-class}
+		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem}. A \textbf{base class} is a hypothesis class $\mathcal{B} \subseteq \mathcal{M}(X, Y)$ of simple hypotheses. 
+	\end{definition}
 
-  Therefore, a \hyperref[def:weak-learner]{weak learner} just means some algorithm that learns a model that is a bit better than random. For example, learning decision stumps may be a weak learner. Colloquially, a weak learner can be thought of as an algorithm that cannot get your training error to $0$ and a strong learner can. The question is then, can we make a strong learner out of a bunch of weak learners? The general idea is that we want to iteratively find a bunch of weak learners and slowly add them up to get a strong learner. 
-  \begin{equation}
-    f = \sum_{i=1}^n f_i
-  \end{equation}
-  where $f$ is strong, $f_i$ weak. 
+	\begin{example}[Decision Stumps and Regression Trees as Base Classes]
+		For binary classification with $Y = \{\pm 1\}$, a typical example on $X = \mathbb{R}^d$ is the class of decision stumps $x \mapsto b \cdot \operatorname{sign}(x_j - \theta)$ with $j \in \{1, \ldots, d\}$, $\theta \in \mathbb{R}$, and $b \in \{\pm 1\}$. For real-valued targets with $Y = \mathbb{R}$, a typical example is the class of \hyperref[def:regression-tree]{regression trees} of small depth.
+	\end{example}
+
+	\begin{definition}[Weak Learner For Binary Classification]
+		\label{def:weak-learner}
+		Let $(X, Y, \ell)$ be a \hyperref[def:learning-problem]{learning problem} with $Y = \{\pm 1\}$ and $\ell$ the $0$-$1$ loss, $\mathcal{H}$ a \hyperref[def:hypothesis-class]{hypothesis class} with realizable distributions $\mathcal{P}_{\mathrm{real}}(\mathcal{H})$, and $\mathcal{B} \subseteq \mathcal{M}(X, Y)$ a \hyperref[def:base-class]{base class}. For $\gamma \in (0, \tfrac{1}{2}]$, a \hyperref[def:learning-algorithm]{learning algorithm} $A$ taking values in $\mathcal{B}$ is a \textbf{$\gamma$-weak learner} for $\mathcal{H}$ if for all $\delta > 0$, there exists an $N \in \mathbb{N}$ s.t.
+		\begin{equation}
+			n \geq N \implies \big(\mathbb{P}^{\otimes n} \otimes \lambda\big)\Big( \big\{ (D, u) \colon R_{\mathbb{P}}\big(A_n(D, u)\big) > \tfrac{1}{2} - \gamma \big\} \Big) \leq \delta \quad \forall \mathbb{P} \in \mathcal{P}_{\mathrm{real}}(\mathcal{H})
+		\end{equation}
+		In other words, with probability at least $1 - \delta$, the algorithm eventually outputs a base hypothesis that is better than random guessing, being correct with probability at least $\tfrac{1}{2} + \gamma$, uniformly over all realizable distributions. The parameter $\gamma$ is called the \textbf{edge}.
+	\end{definition}
+
+	Compared to a \hyperref[def:pac-learner]{PAC learner}, the accuracy is no longer arbitrary: the learner only needs to beat random guessing, which has risk $\tfrac{1}{2}$, by a fixed margin $\gamma$. Note also that the weak learner is \hyperref[def:learning-algorithm]{improper} for $\mathcal{H}$ in general, since its outputs lie in the base class $\mathcal{B}$ rather than in $\mathcal{H}$. We say that $\mathcal{H}$ is \textbf{weakly PAC learnable} if a $\gamma$-weak learner exists for some base class $\mathcal{B}$ and some $\gamma > 0$.
 
 \subsection{Adaptive Boosting (AdaBoost)} 
 
-	Let's start with Adaboost for binary classification. \cite{adaboost}
+	Let's start with Adaboost for binary classification. Even for multiclass classification, the definition has many subtleties, so we restrict ourself with this one. 
 
-  \begin{definition}[Adaboost for Binary Classification]
-    \label{def:adaboost-for-binary-classification}
-    Given data $\{(x_i, y_i)\} \in \mathcal{X} \times \mathcal{Y}$, with $\mathcal{Y} = \{-1, +1\}$, we implement the following greedy algorithm. 
-    \begin{enumerate}
-      \item You first set an $n$-vector weighting your samples, where the weight of the $i$th sample is $W_t (i)$. 
-        \begin{equation}
-          W_1 = \big( \frac{1}{n}, \ldots, \frac{1}{n} \big)
-        \end{equation}
+	\begin{definition}[AdaBoost \cite{adaboost} for Binary Classification]
+		\label{def:adaboost}
+		Let $(X, \{\pm 1\}, \ell)$ be a \hyperref[def:learning-problem]{learning problem} with $\ell$ the $0$-$1$ loss, $\mathcal{H}$ a hypothesis class, and assume that we are given a \hyperref[def:weak-learner]{$\gamma$-weak learner} $A^{\mathrm{weak}}$ for $\mathcal{H}$ taking values in a base class $\mathcal{B} \subseteq \{\pm 1\}^X$. For $\delta_0 > 0$, let $N^{\mathrm{weak}}(\delta_0)$ denote the sample size guaranteed by its definition. Fix a number of rounds $T_n \in \mathbb{N}$ and a per-round confidence $\delta_{0,n} \in (0, 1)$ for each $n$, and set $m_n \coloneqq N^{\mathrm{weak}}(\delta_{0,n})$. Then \textbf{AdaBoost} is the \hyperref[def:learning-algorithm]{learning algorithm} $A$ whose output $A_n(D^n, u)$ on a sample $D^n = \big((x_1, y_1), \ldots, (x_n, y_n)\big) \in Z^n$ with internal randomness $u = (u_1, \ldots, u_{T_n})$ is constructed in the following steps.\footnote{We assume $(U, \lambda)$ is rich enough to split $u$ into independent components, e.g.\ $U = [0, 1]^{\mathbb{N}}$ with the product Lebesgue measure.}
+		\begin{enumerate}
+			\item \textbf{Initialize} the sample weights uniformly,
+				\begin{equation}
+					w_1 \coloneqq \big( \tfrac{1}{n}, \ldots, \tfrac{1}{n} \big) \in \mathbb{R}^n.
+				\end{equation}
 
-      \item For $t = 1, \ldots, T$, we do the following. 
-        \begin{enumerate}
-          \item You run your weak learning algorithm, which will return your hypothesis $h_t$ with probability $1 - \delta$ which is slightly better than random. We define its empirical error over the distribution $W_t$ to be 
-            \begin{equation}
-              \epsilon_t = R_{W_t} (h_t) = \mathbb{P}_{x_i \sim W_t} [ h_t (x_i) \neq y_i] = \sum_{i=1}^n W_t (i) \cdot \mathbbm{1}_{h_t (x_i) \neq y_i}
-            \end{equation}
-            This may be done differently by actually sampling $n$ samples from this distribution and then computing proportion of misclassifications. 
+			\item For $t = 1, \ldots, T_n$:
+				\begin{enumerate}
+					\item \textit{Reweight.} Form the weighted empirical distribution
+						\begin{equation}
+							\mathbb{P}_t \coloneqq \sum_{i=1}^n w_t(i) \, \delta_{(x_i, y_i)}.
+						\end{equation}
 
-          \item This new \hyperref[def:weak-learner]{weak learner} provides some information on the new weighted distribution. We would like to weight this weak learner $h_t$ with some scale $\alpha_t$ to determine how important its vote is in the ensemble. We define this weighting to be 
-            \begin{equation}
-              \alpha_t = \frac{1}{2} \ln \bigg( \frac{1 - \epsilon_t}{\epsilon_t} \bigg)
-            \end{equation}
-          Note the following important properties. If $0 < \epsilon_t < 0.5$, then this does indeed mean that $h_t$ is slightly better than random, so it would have a positive weighting. If $\epsilon_t = 0.5$, then it is random so no weighting. Finally, if $0.5 < \epsilon < 1.0$, then it is an extremely poor classifier and we are better off looking at the opposite of its prediction, meaning that $\alpha_t$ will be negative.
-          This is also seen with the facts that as $\epsilon_t \rightarrow 0, 1$, then $\alpha_t \rightarrow +\infty, -\infty$.\footnote{In practice, $\epsilon$ cannot be $0$ or $1$ due to numerical reasons, so a small constant is added to prevent this from happening.} 
+					\item \textit{Call the weak learner.} Using $u_t$, draw $S_t \sim \mathbb{P}_t^{\otimes m_n}$ and set
+						\begin{equation}
+							h_t \coloneqq A^{\mathrm{weak}}_{m_n}(S_t, u_t) \in \mathcal{B}.
+						\end{equation}
 
-          \item Then we set 
-            \begin{equation}
-              W_{t + 1} (i) \propto W_t (i) \, \exp\{ - \alpha_t y_i h_t (x_i) \} = \begin{cases} 
-                e^{-\alpha_t} & \text{ if } h_t(x_i) = y_i\\  
-                e^{+\alpha_t} & \text{ if } h_t (x_i) \neq y_i
-              \end{cases}
-            \end{equation}
-            meaning that the new weights go up for incorrect labels and down for correct labels. We show proportional to since it is not normalized, but we can normalize it with the constant $Z_t$. 
-        \end{enumerate}
+					\item \textit{Compute the weighted error}
+						\begin{equation}
+							\epsilon_t \coloneqq R_{\mathbb{P}_t}(h_t)
+								= \sum_{i=1}^n w_t(i) \, \mathbbm{1}\{ h_t(x_i) \neq y_i \}.
+						\end{equation}
+						\begin{enumerate}
+							\item If $\epsilon_t = 0$, stop and output $h_t$. 
+							\item If $\epsilon_t \geq \frac{1}{2} + \gamma$, then we can take $-h_t$ which has weighted error $ 1- \epsilon_t < \frac{1}{2} - \gamma$. 
+							\item If $\frac{1}{2} \leq \epsilon_t < \frac{1}{2} + \gamma$, then neither $h_t$ nor $-h_t$ has the required edge. We can redraw a fresh $h_t$ or stop the procedure and output $\operatorname{sign}\big( \sum_{s < t} \alpha_s h_s \big)$. 
+						\end{enumerate}
 
-      \item Your final strong classifier is then 
-        \begin{equation}
-          f(x) = \mathrm{sign} \bigg( \sum_{t=1}^T \alpha_t h_t(x) \bigg)
-        \end{equation}
-        which indeed is a sequential sum of these classifiers. 
-    \end{enumerate}
-  \end{definition}
+					\item \textit{Compute the vote weight}. In this way, by weighting the incorrect labels higher, I am telling successive \hyperref[def:weak-learner]{weak learner} to give me a new weak hypothesis that tells me something new. This makes it so that the actual sequence of learned weak models are important, since the next $h_{t+1}$ tries to fix the errors that the $h_t$ makes. 
+						\begin{equation}
+							\alpha_t \coloneqq \frac{1}{2} \ln \bigg( \frac{1 - \epsilon_t}{\epsilon_t} \bigg) > 0.
+						\end{equation}
 
-  In this way, by weighting the incorrect labels higher, I am telling successive \hyperref[def:weak-learner]{weak learner} to give me a new weak hypothesis that tells me something new. This makes it so that the actual sequence of learned weak models are important, since the next $h_{t+1}$ tries to fix the errors that the $h_t$ makes. 
+					\item \textit{Update the sample weights}
+						\begin{equation}
+							w_{t+1}(i) \coloneqq \frac{w_t(i) \, e^{-\alpha_t y_i h_t(x_i)}}{Z_t}, \qquad Z_t \coloneqq \sum_{j=1}^n w_t(j) \, e^{-\alpha_t y_j h_t(x_j)},
+						\end{equation}
+						so that the weight of $(x_i, y_i)$ is multiplied by $e^{-\alpha_t}$ if $h_t$ classifies it correctly and by $e^{+\alpha_t}$ otherwise, then renormalized.
+				\end{enumerate}
 
-  \begin{algo}[AdaBoost Algorithm]
-    The full algorithm for brevity is shown below. 
-    \begin{algorithm}[H]
-      \label{alg:adaboost}
-      \begin{algorithmic}[1]
-        \Require Training data $\{(x_i, y_i)\}_{i=1}^n$ where $x_i \in \mathcal{X}$, $y_i \in \{-1, +1\}$
-        \Require Number of iterations $T$
-        \Require Weak learning algorithm $\mathcal{A}$
+			\item \textit{Output} the weighted majority vote
+				\begin{equation}
+					A_n(D^n, u) \coloneqq \operatorname{sign}\big( F_{T_n} \big),
+					\qquad
+					F_{T} \coloneqq \sum_{t=1}^{T} \alpha_t h_t,
+				\end{equation}
+				with the convention $\operatorname{sign}(0) \coloneqq +1$.
+		\end{enumerate}
+	\end{definition}
 
-        \State Initialize weights $W_1(i) = \frac{1}{n}$ for $i = 1,\ldots,n$
+	Note that by definition of the weak learner, at every step we have a small probability $\delta$ of failing. Therefore in some textbooks, they introduce the deterministic case where they just add the assumption that the weak learner \textit{always} outputs a hypothesis with the probability of being correct greater than $\frac{1}{2} + \gamma$. We now actually show that this is a strong learner by showing that the training error goes to $0$. 
 
-        \For{$t = 1$ to $T$}
-          \State Train weak learner $h_t = \mathcal{A}(\{(x_i, y_i)\}, W_t)$
-          
-          \State Calculate weighted error:
-          \State $\epsilon_t = \sum_{i=1}^n W_t(i) \cdot \mathbbm{1}_{h_t(x_i) \neq y_i}$
-          
-          \If{$\epsilon_t \geq \frac{1}{2}$}
-              \State break
-          \EndIf
-          
-          \State Calculate importance weight:
-          \State $\alpha_t = \frac{1}{2} \ln(\frac{1-\epsilon_t}{\epsilon_t})$
-          
-          \State Update sample weights:
-          \For{$i = 1$ to $n$}
-              \State $W_{t+1}(i) = W_t(i) \cdot \exp(-\alpha_t y_i h_t(x_i))$
-          \EndFor
-          
-          \State Normalize weights:
-          \State $Z_t = \sum_{i=1}^n W_{t+1}(i)$
-          \State $W_{t+1}(i) = \frac{W_{t+1}(i)}{Z_t}$ for all $i$
-        \EndFor
+	\begin{lemma}[Exponential Decay of Training Error in AdaBoost]
+		\label{thm:exponential-decay-of-training-error-in-adaboost}
+		Let $D^n \in Z^n$ and suppose that \hyperref[def:adaboost]{AdaBoost} runs for $T$ rounds with $\epsilon_t \leq \tfrac{1}{2} - \gamma$ for all $t = 1, \ldots, T$. Then
+		\begin{equation}
+			R_{D^n}\big( \operatorname{sign}(F_T) \big) \leq \prod_{t=1}^T Z_t \leq e^{-2\gamma^2 T}.
+		\end{equation}
+	\end{lemma}
+	\begin{proof}
+		Unrolling the weight updates from $w_1(i) = \tfrac{1}{n}$ gives
+		\begin{equation}
+			w_{T+1}(i) = \frac{1}{n} \cdot \frac{e^{-y_i F_T(x_i)}}{\prod_{t=1}^T Z_t},
+		\end{equation}
+		and since the weights $w_{T+1}(i)$ sum to $1$, we get $\prod_{t=1}^T Z_t = \frac{1}{n} \sum_{i=1}^n e^{-y_i F_T(x_i)}$. With the convention $\operatorname{sign}(0) = +1$, a misclassified point satisfies $y_i F_T(x_i) \leq 0$, so $\mathbbm{1}\{\operatorname{sign}(F_T(x_i)) \neq y_i\} \leq e^{-y_i F_T(x_i)}$. Averaging over $i$ gives the first inequality.
 
-        \State \Return Final classifier $f(x) = \text{sign}\left(\sum_{t=1}^T \alpha_t h_t(x)\right)$
-      \end{algorithmic}
-    \end{algorithm}
-  \end{algo}
+		For the second, split $Z_t$ into correctly and incorrectly classified points,
+		\begin{equation}
+			Z_t = (1 - \epsilon_t) e^{-\alpha_t} + \epsilon_t e^{\alpha_t} = 2 \sqrt{\epsilon_t (1 - \epsilon_t)},
+		\end{equation}
+		where the second equality follows by substituting $\alpha_t = \tfrac{1}{2} \ln \frac{1 - \epsilon_t}{\epsilon_t}$. The map $\epsilon \mapsto 2\sqrt{\epsilon(1 - \epsilon)}$ is increasing on $[0, \tfrac{1}{2}]$, so with $\epsilon_t \leq \tfrac{1}{2} - \gamma$ and $1 - x \leq e^{-x}$,
+		\begin{equation}
+			Z_t \leq 2 \sqrt{\big(\tfrac{1}{2} - \gamma\big)\big(\tfrac{1}{2} + \gamma\big)} = \sqrt{1 - 4\gamma^2} \leq e^{-2\gamma^2}.
+		\end{equation}
+		Taking the product over $t$ completes the proof.
+	\end{proof}
 
-  We now actually show that this is a strong learner by showing that the training error goes to $0$. 
+	Therefore, we have bounded the training error, and so when $T > \frac{\ln{n}}{2 \gamma^2}$, then the bound forces the empirical risk to be $0$, so Adaboost is ERM. Now in order to say that the true risk is small, we must prove that it is also a PAC learner. 
 
-  \begin{theorem}[Exponential Decay of Training Error in AdaBoost]
-    \label{thm:exponential-decay-of-training-error-in-adaboost}
-    Support that $\gamma \leq (1/2) - \epsilon_t$ for all $t$. Then our empirical risk decays exponentially with $T$. 
-    \begin{equation}
-      \hat{R} (h) \leq e^{-2 \gamma^2 T}
-    \end{equation}
-    and hence, the training error goes to $0$ quickly. 
-  \end{theorem}
-  \begin{proof}
-    Can be shown with the lemma. 
-    \begin{equation}
-      Z_t = 2 \sqrt{\epsilon_t (1 - \epsilon_t)}
-    \end{equation}
-  \end{proof}
+	\begin{theorem}[AdaBoost is a PAC Learner]
+		\label{thm:adaboost-pac}
+		Suppose $\mathrm{VC}(\mathcal{B}) < \infty$ and choose $T_n \coloneqq \big\lfloor \ln n / (2\gamma^2) \big\rfloor + 1$. Then \hyperref[def:adaboost]{AdaBoost} is a \hyperref[def:pac-learner]{PAC learner} for $\mathcal{H}$ with respect to $\mathcal{P}_{\mathcal{H}}$.
+	\end{theorem}
 
-  Sure, the training error goes to $0$, but what we really care about is the generalization error. It turns out that we can prove things about this, but omitted for now. 
+	The other big elephant in the room is the generalization error. It turns out that we can prove things about this, but omitted for now. 
 
-  \begin{example}[AdaBoost with Stumps]
-    \label{ex:adaboost-with-stumps}
-    We can define our weak learning algorithm to be a decision stump with only 1 split. Doing adaboost gives something similar to a random forest (but not quite since its a bagging algorithm) with great generalization error. 
-  \end{example}
+	% generalization stuff
+
+	\begin{example}[AdaBoost with Decision Stumps]
+		\label{ex:adaboost-stumps-toy}
+		Let $X = \mathbb{R}$ and consider the sample $D^6$ with inputs $x_i = i$ for $i = 1, \ldots, 6$ and labels
+		\begin{equation}
+			(y_1, \ldots, y_6) = (+1, +1, -1, +1, +1, +1).
+		\end{equation}
+		This sample is labeled by a classifier that splits the real line into three intervals with alternating labels, but not by any single stump. Our weak learner is weighted ERM over the base class $\mathcal{B}$ of decision stumps $x \mapsto b \cdot \operatorname{sign}(x - \theta)$ with $\theta \in \mathbb{R}$ and $b \in \{\pm 1\}$. On these six points, a stump is determined by where its threshold falls between consecutive inputs and by its sign $b$, so there are only finitely many distinct stumps to compare.
+		\begin{enumerate}
+		  \item \textit{Round 1.} We start with uniform weights $w_1 = (\tfrac{1}{6}, \ldots, \tfrac{1}{6})$. The stump that predicts $+1$ everywhere (e.g.\ $\theta = 0.5$, $b = +1$) misclassifies only $x_3$, so it has weighted error $\tfrac{1}{6}$. Every other stump misclassifies at least two points, so this is the unique minimizer and
+				\begin{equation}
+					h_1(x) = +1, \qquad \epsilon_1 = \tfrac{1}{6}, \qquad \alpha_1 = \tfrac{1}{2} \ln \bigg( \frac{5/6}{1/6} \bigg) = \tfrac{1}{2} \ln 5 \approx 0.805.
+				\end{equation}
+				To update the weights, the five correctly classified points are multiplied by $e^{-\alpha_1} = 1/\sqrt{5}$ and the misclassified point $x_3$ by $e^{\alpha_1} = \sqrt{5}$. The normalizer is
+				\begin{equation}
+					Z_1 = 5 \cdot \tfrac{1}{6} \cdot \tfrac{1}{\sqrt{5}} + \tfrac{1}{6} \cdot \sqrt{5} = \tfrac{\sqrt{5}}{3} = 2\sqrt{\epsilon_1 (1 - \epsilon_1)},
+				\end{equation}
+				as predicted by the proof of \hyperref[thm:exponential-decay-of-training-error-in-adaboost]{the exponential decay of training error in adaboost}. After normalizing,
+				\begin{equation}
+					w_2 = \big( \tfrac{1}{10}, \tfrac{1}{10}, \tfrac{1}{2}, \tfrac{1}{10}, \tfrac{1}{10}, \tfrac{1}{10} \big).
+				\end{equation}
+				Notice that the misclassified point now carries exactly half the total weight. This is a general fact: after each update, the points misclassified by $h_t$ have total weight $\tfrac{1}{2}$ under $w_{t+1}$, so $h_t$ has weighted error exactly $\tfrac{1}{2}$ on the new weights and cannot be chosen again immediately.
+
+			\item \textit{Round 2.} Under $w_2$, the constant stump $+1$ now has weighted error $\tfrac{1}{2}$, so the weak learner must find something new. Consider the stump $h_2(x) = \operatorname{sign}(x - 3.5)$, which predicts $-1$ on $x_1, x_2, x_3$ and $+1$ on $x_4, x_5, x_6$. It classifies $x_3$ correctly, at the cost of misclassifying $x_1$ and $x_2$, so
+				\begin{equation}
+					\epsilon_2 = \tfrac{1}{10} + \tfrac{1}{10} = \tfrac{1}{5}, \qquad \alpha_2 = \tfrac{1}{2} \ln \bigg( \frac{4/5}{1/5} \bigg) = \ln 2 \approx 0.693.
+				\end{equation}
+				Checking the remaining stumps shows that every other one has weighted error at least $\tfrac{3}{10}$ under $w_2$, so $h_2$ is the unique minimizer. The weak learner has been forced to focus on $x_3$, the point that $h_1$ got wrong. For the update, the correctly classified points $x_3, \ldots, x_6$ are multiplied by $e^{-\alpha_2} = \tfrac{1}{2}$ and the misclassified points $x_1, x_2$ by $e^{\alpha_2} = 2$, giving
+				\begin{equation}
+					Z_2 = 2 \cdot \tfrac{1}{10} \cdot 2 + \tfrac{1}{2} \cdot \tfrac{1}{2} + 3 \cdot \tfrac{1}{10} \cdot \tfrac{1}{2} = \tfrac{4}{5} = 2\sqrt{\epsilon_2 (1 - \epsilon_2)},
+				\end{equation}
+				and after normalizing,
+				\begin{equation}
+					w_3 = \big( \tfrac{1}{4}, \tfrac{1}{4}, \tfrac{5}{16}, \tfrac{1}{16}, \tfrac{1}{16}, \tfrac{1}{16} \big).
+				\end{equation}
+				Again the points misclassified by $h_2$, namely $x_1$ and $x_2$, carry total weight $\tfrac{1}{2}$.
+
+			\item \textit{The ensemble after two rounds.} The combined score is $F_2 = \alpha_1 h_1 + \alpha_2 h_2$, which takes the values
+				\begin{equation}
+					F_2(x) = \begin{cases} \tfrac{1}{2} \ln 5 - \ln 2 = \tfrac{1}{2} \ln \tfrac{5}{4} > 0 & \text{if } x < 3.5, \\ \tfrac{1}{2} \ln 5 + \ln 2 = \tfrac{1}{2} \ln 20 > 0 & \text{if } x > 3.5. \end{cases}
+				\end{equation}
+				So $\operatorname{sign}(F_2)$ still predicts $+1$ everywhere, and its training error is $\tfrac{1}{6}$. Progress is nonetheless being made: the margin at $x_3$ has shrunk from $y_3 F_1(x_3) = -\tfrac{1}{2} \ln 5$ to $y_3 F_2(x_3) = -\tfrac{1}{2} \ln \tfrac{5}{4}$, and the bound from \hyperref[thm:exponential-decay-of-training-error-in-adaboost]{the exponential decay of training error in adaboost} has decreased to
+				\begin{equation}
+					R_{D^6}\big( \operatorname{sign}(F_2) \big) = \tfrac{1}{6} \leq Z_1 Z_2 = \tfrac{\sqrt{5}}{3} \cdot \tfrac{4}{5} = \tfrac{4\sqrt{5}}{15} \approx 0.596.
+				\end{equation}
+
+			\item \textit{Round 3}. The heaviest points are $x_1, x_2, x_3$, and the unique minimizing stump is $h_3(x) = -\operatorname{sign}(x - 2.5)$, which predicts $+1$ on $x_1, x_2$ and $-1$ on $x_3, \ldots, x_6$. It misclassifies only $x_4, x_5, x_6$, so $\epsilon_3 = \tfrac{3}{16}$ and $\alpha_3 = \tfrac{1}{2} \ln \tfrac{13}{3} \approx 0.733$. The score $F_3 = \alpha_1 h_1 + \alpha_2 h_2 + \alpha_3 h_3$ then takes the values
+				\begin{equation}
+					F_3(x) = \begin{cases} \tfrac{1}{2} \ln \tfrac{65}{12} > 0 & \text{if } x < 2.5, \\ \tfrac{1}{2} \ln \tfrac{15}{52} < 0 & \text{if } 2.5 < x < 3.5, \\ \tfrac{1}{2} \ln \tfrac{60}{13} > 0 & \text{if } x > 3.5, \end{cases}
+				\end{equation}
+				so $\operatorname{sign}(F_3)$ classifies all six points correctly and the training error is $0$. The weighted vote of three stumps has recovered a three-interval classifier, which no single stump could represent.
+		\end{enumerate}
+	\end{example}
 
   Surprisingly, Adaboost has a tendency not to overfit, i.e. the variance does not explode. There is a lot of theory that tries to explain why this is the case, such as margin theory. 
 
@@ -144,92 +187,159 @@
   \end{equation}
   which must be optimize w.r.t. the weights $\alpha_t$ and the parameters of each weak classifier $f_t$. This stepwise optimization is greedy and sequential, where we add one weak classifier at a time, choosing its parameters and $\alpha_t$ to be optimal w.r.t. $L$ and then never change it again. It turns out that if we actually do keep things constant and solve the optimal parameters, it must be the case that $\alpha_t = \ln \frac{1 - \epsilon_t}{\epsilon_t}$, which is why it is in the algorithm.\footnote{Derivation \href{https://www.cs.toronto.edu/~mbrubake/teaching/C11/Handouts/AdaBoost.pdf}{here}} Furthermore, the exponential loss is an upper-bound on the misclassification loss, so if an exponential loss of $0$ is achieved, then all training points are correctly classified. 
 
-\subsection{Gradient Boosting}
+\subsubsection{AdaBoost as Exponential Loss Minimization}
 
-  Gradient boosting can deal with both regression and classification problems, and so we will present it in full generality. 
+  In \hyperref[ex:adaboost-stumps-toy]{the worked example}, the training error stayed at $\tfrac{1}{6}$ after two rounds, yet the algorithm was clearly making progress: the value of $f_t = \sum_{s \leq t} \alpha_s h_s$ at the hard point $x_3$ moved from $-\tfrac{1}{2} \ln 5$ toward $0$, and the bound $\prod_t Z_t$ decreased every round. This suggests that AdaBoost is really optimizing a quantity attached to the real-valued hypothesis $f_t$, not to the classifier $\operatorname{sign}(f_t)$.\footnote{A real-valued hypothesis $f \in \mathcal{M}(X, \mathbb{R})$ used for binary classification through $\operatorname{sign}(f)$ is often called a \textbf{score}, since its sign gives the predicted label and its magnitude a measure of confidence. We will simply call it a hypothesis, and reserve the word \textit{classifier} for $\operatorname{sign}(f)$.} To make this precise, we view AdaBoost as solving a learning problem with real-valued predictions, and we first describe the greedy procedure it follows.
 
-  \begin{definition}[Gradient Boosting]
-    \label{def:gradient-boosting}
-    Let us have data $\{(x_i, y_i)\} \in \mathcal{X} \times \mathcal{Y}$ and a differentiable loss function 
-    \begin{equation}
-      L(\mathbf{y}, \hat{\mathbf{y}}) = \sum_{i=1}^n L(y_i, \hat{y}_i)
-    \end{equation}
-    with also a \textit{constant} stepsize $\eta$. 
+  Note that $f_t$ is built one term at a time: each round adds a single base hypothesis with a single coefficient, and earlier terms are never changed. Minimizing an empirical risk over all of $\operatorname{span}(\mathcal{B})$ at once is a hard, high-dimensional problem, and this greedy strategy is the natural alternative.
 
+  \begin{definition}[Forward Stagewise Additive Modeling]
+    \label{def:fsam}
+    Let $(X, \mathbb{R}, \ell)$ be a \hyperref[def:learning-problem]{learning problem}, $\mathcal{B} \subseteq \mathcal{M}(X, \mathbb{R})$ a base class, and $D^n \in Z^n$ a sample, with \hyperref[def:empirical-risk]{empirical risk} $R_{D^n}$ under $\ell$. \textbf{Forward stagewise additive modeling} with $T$ rounds produces hypotheses $f_0, f_1, \ldots, f_T \in \mathcal{M}(X, \mathbb{R})$ as follows.
     \begin{enumerate}
-      \item We first initialize the model with a constant value that minimizes the loss. So we have a single leaf as in our decision tree ensemble. 
+      \item \textit{Initialize.} Set $f_0 \coloneqq 0$.
+      \item \textit{Stagewise Fit.} For $t = 1, \ldots, T$, choose
         \begin{equation}
-          F_0 = \argmin_\gamma \sum_{i=1}^n L(y_i, \gamma)
+          (\alpha_t, h_t) \in \operatorname*{arg\,min}_{\alpha \in \mathbb{R}, \, h \in \mathcal{B}} R_{D^n}\big(f_{t-1} + \alpha h\big)
         \end{equation}
-        If we're doing regression with the MSE loss, then $\gamma = \bar{y}$, the average. This is our first predictor, which predicts $F_0 (x) = \gamma$ for all $x$, and so $F_0$ is really just the constant $n$-vector $(\bar{y}, \ldots, \bar{y})$. If we're doing binary classification, we can focus on the logits and initialize $\gamma$ as the log-odds $\log(\frac{C_+}{C_{-}})$
-
-      \item For $t = 1, \ldots, T$, we do the following. 
-        \begin{enumerate}
-          \item We have the predicted values $F_{t-1}(x_i)$ for each sample $x_i$. We compute the negative gradient of the loss function w.r.t. the predicted value.
-            \begin{equation}
-              \mathbf{r}_t = - \frac{\partial L(\mathbf{y}, \hat{\mathbf{y}})}{\partial \hat{\mathbf{y}}} \bigg|_{\hat{y} = F_{t-1} (\mathbf{x})} = - \bigg( \frac{\partial L(y_1, \hat{y}_1)}{\partial \hat{y}_1} \bigg|_{\hat{y}_1 = F_{t-1} (x_1)}, \ldots, \frac{\partial L(y_n, \hat{y}_n)}{\partial y_n} \bigg|_{\hat{y}_n = F_{t-1}(x_n)} \bigg)
-            \end{equation}
-            Note that the vector above is a $n$-vector, and when we use the MSE loss, then the gradient just simplifies to the residual.  
-
-          \item We use our weak learning algorithm to train a weak model $f_t$ on the residual values $\mathbf{r}_t$. 
-
-          \item We update  
-            \begin{equation}
-              F_t = F_{t-1} + \eta \cdot f_t
-            \end{equation}
-        \end{enumerate}
-      \item In the end, we have 
-        \begin{equation}
-          F_t = F_0 + \eta f_1 + \eta f_2 + \ldots + \eta f_T
-        \end{equation}
-        consisting of a bunch of \hyperref[def:weak-learner]{weak learners} to make a strong learner. 
+        and set $f_t \coloneqq f_{t-1} + \alpha_t h_t$, assuming the minimum is attained.
     \end{enumerate}
   \end{definition}
 
-  In a way, we can think of this as an optimization problem in $\mathbb{R}^n$ (not $\mathbb{R}^d$!). We can think of $\hat{\mathbf{y}}$ representing the actual function $f$, and we're really doing gradient descent on the ``function space'' $\mathbb{R}^n$ by updating $F_t$. 
+	The procedure is defined for any loss, and AdaBoost corresponds to the \hyperref[ex:learning-losses]{exponential loss} $\ell_{\exp}(\hat{y}, y) = e^{-y \hat{y}}$ with (empirical) exponential risk defined 
+	\begin{equation}
+		R^{\mathrm{exp}}_{\mathbb{P}}(f) \coloneqq \int_Z e^{-y f(x)} \, \mathbb{P}\big(d(x, y)\big), \qquad R^{\mathrm{exp}}_{D^n}(f) \coloneqq \frac{1}{n} \sum_{i=1}^n e^{-y_i f(x_i)}.
+	\end{equation}
+	We write $R^{0\text{-}1}_{\mathbb{P}}$ and $R^{0\text{-}1}_{D^n}$ for the risks under the zero-one loss $\ell_{0\text{-}1}(\hat{y}, y) \coloneqq \mathbbm{1}\{\hat{y} \neq y\}$, applied to the classifier $\operatorname{sign}(f)$.
 
-  \begin{algo}[Gradient Boosting]
-    Here is the full algorithm for brevity. 
-    \begin{algorithm}[H]
-      \label{alg:gradboost}
-      \begin{algorithmic}[1]
-        \Require Training data $\{(x_i, y_i)\}_{i=1}^n$ where $x_i \in \mathcal{X}$, $y_i \in \mathcal{Y}$
-        \Require Differentiable loss function $L(y, \hat{y})$
-        \Require Number of iterations $T$
-        \Require Learning rate $\eta$
-        \Require Weak learning algorithm $\mathcal{A}$
+	Given a learning problem $(X, \mathbb{R}, \ell_{\exp})$, we restrict attention to distributions $\mathbb{P} \in \mathscr{P}(Z)$ with $\mathbb{P}\big(X \times \{\pm 1\}\big) = 1$, so that labels are binary while predictions range over all of $\mathbb{R}$. For a hypothesis $f \in \mathcal{M}(X, \mathbb{R})$, the \textbf{margin} of $f$ at $(x, y) \in X \times \{\pm 1\}$ is $y f(x)$, which is positive exactly when $\operatorname{sign}(f)$ classifies $(x, y)$ correctly, and large when $|f(x)|$ is large and the sign is correct. The exponential loss depends only on the margin, and it penalizes small and negative margins heavily. It is also an upper bound for the zero-one loss, which is what makes it a sensible quantity to minimize in place of the training error.
 
-        \State // Initialize model with optimal constant value
-        \State $F_0 = \argmin_\gamma \sum_{i=1}^n L(y_i, \gamma)$
-        \State // For regression (MSE): $F_0 = \frac{1}{n}\sum_{i=1}^n y_i$
-        \State // For binary classification: $F_0 = \log(\frac{C_+}{C_-})$
+  \begin{lemma}[Exponential Loss Dominates Zero-One Loss]
+    \label{lem:exp-dominates-01}
+    With the convention $\operatorname{sign}(0) \coloneqq +1$, for every hypothesis $f \in \mathcal{M}(X, \mathbb{R})$, every $\mathbb{P} \in \mathscr{P}(Z)$ with $\mathbb{P}(X \times \{\pm 1\}) = 1$, and every sample $D^n \in (X \times \{\pm 1\})^n$,
+    \begin{equation}
+      R^{0\text{-}1}_{\mathbb{P}}\big(\operatorname{sign}(f)\big) \leq R^{\mathrm{exp}}_{\mathbb{P}}(f), \qquad R^{0\text{-}1}_{D^n}\big(\operatorname{sign}(f)\big) \leq R^{\mathrm{exp}}_{D^n}(f).
+    \end{equation}
+  \end{lemma}
+  \begin{proof}
+    If $\operatorname{sign}(f(x)) \neq y$ with $y \in \{\pm 1\}$, then $y f(x) \leq 0$, so $e^{-y f(x)} \geq 1$. Hence $\mathbbm{1}\{\operatorname{sign}(f(x)) \neq y\} \leq e^{-y f(x)}$ for every $(x, y) \in X \times \{\pm 1\}$, and integrating against $\mathbb{P}$ or averaging over $D^n$ gives both inequalities.
+  \end{proof}
 
-        \For{$t = 1$ to $T$}
-            \State // Compute negative gradient vector
-            \For{$i = 1$ to $n$}
-                \State $r_{t,i} = -\frac{\partial L(y_i, \hat{y}_i)}{\partial \hat{y}_i}\big|_{\hat{y}_i = F_{t-1}(x_i)}$
-            \EndFor
-            
-            \State // Train \hyperref[def:weak-learner]{weak learner} on pseudo-residuals
-            \State $f_t = \mathcal{A}(\{(x_i, r_{t,i})\}_{i=1}^n)$
-            
-            \State // Update model with scaled weak learner
-            \For{$i = 1$ to $n$}
-                \State $F_t(x_i) = F_{t-1}(x_i) + \eta \cdot f_t(x_i)$
-            \EndFor
-        \EndFor
+  The main result of this subsection is that AdaBoost is exactly forward stagewise additive modeling for the exponential loss. The sample weights, the vote weights, and the weak learner's objective all fall out of the greedy minimization.
 
-        \State \Return Final model $F_T(x) = F_0(x) + \eta \sum_{t=1}^T f_t(x)$
+  \begin{theorem}[AdaBoost is Stagewise Exponential Loss Minimization]
+    \label{thm:adaboost-fsam}
+    Let $\mathcal{B} \subseteq \mathcal{M}(X, \{\pm 1\})$ be closed under negation, and suppose the weak learner in \hyperref[def:adaboost]{AdaBoost} is weighted ERM over $\mathcal{B}$. If $0 < \epsilon_t < \tfrac{1}{2}$ for $t = 1, \ldots, T$, then the hypotheses $f_1, \ldots, f_T$ produced by AdaBoost coincide with those of \hyperref[def:fsam]{forward stagewise additive modeling} for the exponential loss over $\mathcal{B}$, provided ties in the weak learner are broken the same way.
+  \end{theorem}
+  \begin{proof}
+    We proceed in four steps.
+    \begin{enumerate}
+      \item \textit{The weights are normalized exponential losses.} We claim that for every $t$,
+        \begin{equation}
+          w_t(i) = \frac{e^{-y_i f_{t-1}(x_i)}}{\sum_{j=1}^n e^{-y_j f_{t-1}(x_j)}}.
+        \end{equation}
+        This holds for $t = 1$ since $f_0 = 0$ gives uniform weights. If it holds for $t$, then $w_{t+1}(i) \propto w_t(i) \, e^{-\alpha_t y_i h_t(x_i)} \propto e^{-y_i (f_{t-1}(x_i) + \alpha_t h_t(x_i))} = e^{-y_i f_t(x_i)}$, and normalizing gives the claim for $t + 1$.
 
-        \State // Special cases for common loss functions:
-        \State // For MSE: $r_{t,i} = y_i - F_{t-1}(x_i)$ (actual residual)
-        \State // For LogLoss: $r_{t,i} = y_i - \sigma(F_{t-1}(x_i))$ where $\sigma$ is sigmoid
-      \end{algorithmic}
-    \end{algorithm}
-  \end{algo}
+      \item \textit{The objective factors through the weighted error.} For any $\alpha \in \mathbb{R}$ and $h \in \mathcal{B}$, factoring out $e^{-y_i f_{t-1}(x_i)}$ and using the first step,
+        \begin{equation}
+          R^{\mathrm{exp}}_{D^n}\big(f_{t-1} + \alpha h\big) = R^{\mathrm{exp}}_{D^n}(f_{t-1}) \sum_{i=1}^n w_t(i) \, e^{-\alpha y_i h(x_i)} = R^{\mathrm{exp}}_{D^n}(f_{t-1}) \Big( \big(1 - \epsilon(h)\big) e^{-\alpha} + \epsilon(h) \, e^{\alpha} \Big),
+        \end{equation}
+        where $\epsilon(h) \coloneqq \sum_{i=1}^n w_t(i) \, \mathbbm{1}\{h(x_i) \neq y_i\}$ is the weighted error of $h$ under $w_t$, and we used $y_i h(x_i) \in \{\pm 1\}$. So the stagewise objective depends on $h$ only through $\epsilon(h)$.
 
-  \begin{example}[Regression Trees]
-    \label{ex:regression-trees}
+      \item \textit{Optimizing the vote weight.} For fixed $h$ with $0 < \epsilon(h) < 1$, the map $\alpha \mapsto (1 - \epsilon(h)) e^{-\alpha} + \epsilon(h) e^{\alpha}$ is strictly convex, and setting its derivative to zero gives the unique minimizer and minimum value
+        \begin{equation}
+          \alpha^\ast(h) = \frac{1}{2} \ln \bigg( \frac{1 - \epsilon(h)}{\epsilon(h)} \bigg), \qquad \min_{\alpha \in \mathbb{R}} \Big( \big(1 - \epsilon(h)\big) e^{-\alpha} + \epsilon(h) \, e^{\alpha} \Big) = 2 \sqrt{\epsilon(h) \big(1 - \epsilon(h)\big)}.
+        \end{equation}
+        This is exactly the vote weight in \hyperref[def:adaboost]{AdaBoost}.
+
+      \item \textit{Optimizing the base hypothesis.} The map $\epsilon \mapsto 2\sqrt{\epsilon(1 - \epsilon)}$ is symmetric about $\tfrac{1}{2}$ and strictly decreasing in $|\epsilon - \tfrac{1}{2}|$, so the stagewise objective is minimized by the $h \in \mathcal{B}$ whose weighted error is farthest from $\tfrac{1}{2}$. Since $\mathcal{B}$ is closed under negation and $\epsilon(-h) = 1 - \epsilon(h)$, the weighted errors in $\mathcal{B}$ are symmetric about $\tfrac{1}{2}$, so the farthest ones are the minimizer $h_t$ of $\epsilon$, with $\epsilon(h_t) = \epsilon_t < \tfrac{1}{2}$, and its negation $-h_t$. These give the updates $\alpha_t h_t$ and $\alpha^\ast(-h_t) \cdot (-h_t) = (-\alpha_t)(-h_t) = \alpha_t h_t$, which are the same function. Hence the stagewise update is $\alpha_t h_t$, which is exactly the AdaBoost update.
+    \end{enumerate}
+  \end{proof}
+
+  The assumption $\epsilon_t > 0$ is necessary: if some $h \in \mathcal{B}$ classifies every training point correctly, then $R^{\mathrm{exp}}_{D^n}(f_{t-1} + \alpha h) \to 0$ as $\alpha \to \infty$, so the stagewise minimum is not attained. This is why \hyperref[def:adaboost]{AdaBoost} stops and outputs $h_t$ when $\epsilon_t = 0$.
+
+  \begin{corollary}[The Training Error Bound is an Exponential Risk Bound]
+    \label{cor:prod-z-exp-risk}
+    Under the assumptions of \hyperref[thm:adaboost-fsam]{the theorem above}, $R^{\mathrm{exp}}_{D^n}(f_t) = Z_t \, R^{\mathrm{exp}}_{D^n}(f_{t-1})$ for every $t$, and hence
+    \begin{equation}
+      R^{0\text{-}1}_{D^n}\big(\operatorname{sign}(f_T)\big) \leq R^{\mathrm{exp}}_{D^n}(f_T) = \prod_{t=1}^T Z_t.
+    \end{equation}
+  \end{corollary}
+  \begin{proof}
+    The second step of the proof above with $\alpha = \alpha_t$ and $h = h_t$ gives $R^{\mathrm{exp}}_{D^n}(f_t) = R^{\mathrm{exp}}_{D^n}(f_{t-1}) \sum_i w_t(i) e^{-\alpha_t y_i h_t(x_i)} = Z_t \, R^{\mathrm{exp}}_{D^n}(f_{t-1})$. Iterating from $R^{\mathrm{exp}}_{D^n}(f_0) = 1$ gives the equality, and \hyperref[lem:exp-dominates-01]{the domination lemma} gives the inequality.
+  \end{proof}
+
+  This reframes \hyperref[thm:exponential-decay-of-training-error-in-adaboost]{the training error theorem}: its first inequality is just domination of the zero-one loss by the exponential loss, and $Z_t \leq e^{-2\gamma^2}$ says that each round decreases the empirical exponential risk by at least a constant factor. The weak learning assumption is therefore a guarantee of steady descent. In \hyperref[ex:adaboost-stumps-toy]{the worked example}, the empirical exponential risk went from $1$ to $Z_1 = \tfrac{\sqrt{5}}{3} \approx 0.745$, then to $Z_1 Z_2 = \tfrac{4\sqrt{5}}{15} \approx 0.596$, then to $Z_1 Z_2 Z_3 = \tfrac{\sqrt{195}}{30} \approx 0.466$ after the third round, decreasing every round even while the training error was stuck at $\tfrac{1}{6}$.
+
+  Two further remarks connect this to earlier sections.
+
+  \begin{enumerate}
+    \item \textit{What AdaBoost Estimates.} By \hyperref[ex:bayes-exponential-loss]{the exponential loss corollary}, if $0 < \mathbb{P}(Y = +1 \mid X = x) < 1$ almost surely, the minimizer of $R^{\mathrm{exp}}_{\mathbb{P}}$ over all of $\mathcal{M}(X, \mathbb{R})$ is half the conditional log-odds, whose sign is the \hyperref[ex:bayes-zero-one-loss]{Bayes classifier}. So AdaBoost can be read as estimating half the log-odds within $\operatorname{span}(\mathcal{B})$, which explains the factor $\tfrac{1}{2}$ in $\alpha_t$ and connects AdaBoost to logistic regression, whose population minimizer is the full log-odds.
+
+    \item \textit{Hypotheses Diverge on Realizable Data.} If the sample is labeled by a classifier that the base class can represent with a positive margin, then $\inf_{f \in \operatorname{span}(\mathcal{B})} R^{\mathrm{exp}}_{D^n}(f) = 0$, but no hypothesis attains it, since $e^{-y f(x)} > 0$. AdaBoost approaches the infimum by letting $\sum_t \alpha_t \to \infty$. This is the empirical counterpart of the closing remark of \hyperref[ex:bayes-exponential-loss]{the exponential loss corollary}: when the conditional probabilities are $0$ or $1$, the conditional risk is minimized only in the limit $\hat{y} \to \pm \infty$. It also shows that realizability in the boosting setting must refer to the zero-one loss of $\operatorname{sign}(f)$, since under the exponential loss no distribution is realizable in the sense of \hyperref[def:hypothesis-class]{the hypothesis class definition}.
+  \end{enumerate}
+
+  Forward stagewise additive modeling never revisits earlier terms, and at each round it moves in the single direction $h \in \mathcal{B}$ that most decreases the objective. This is a form of greedy coordinate descent in function space, and making that precise is the subject of the next subsection.
+
+\subsection{Gradient Boosting}
+
+	\hyperref[thm:adaboost-fsam]{AdaBoost} greedily minimizes the exponential loss, but nothing in the idea of building a hypothesis one term at a time is specific to that loss. To generalize, observe that the empirical risk of a hypothesis $f \in \mathcal{M}(X, \mathbb{R})$ depends on $f$ only through its values $f(D^n) \coloneqq \big(f(x_1), \ldots, f(x_n)\big) \in \mathbb{R}^n$ on the sample. So for a sample $D^n$, the empirical risk is really a function on $\mathbb{R}^n$, and when the loss is differentiable in its first argument, we can take its gradient and descend. So unlike usual gradient descent, this is optimization over $\mathbb{R}^n$, not $\mathbb{R}^d$! The only constraint is that each step must be a base hypothesis, so we ask a weak learner for the base hypothesis that best approximates the steepest descent direction.
+
+	\begin{definition}[Weak Learner for Real-Valued Targets]
+		\label{def:weak-learner-functional}
+		Let $(X, \mathbb{R}, \ell)$ be a \hyperref[def:learning-problem]{learning problem} and $\mathcal{B} \subseteq \mathcal{M}(X, Y)$ a \hyperref[def:base-class]{base class}. For a sample $\tilde{D}^n = \big((x_1, \tilde{y}_1), \ldots, (x_n, \tilde{y}_n)\big) \in Z^n$, write $\tilde{y} = (\tilde{y}_1, \ldots, \tilde{y}_n) \in \mathbb{R}^n$ for its vector of targets and $h(\tilde{D}^n) \coloneqq \big(h(x_1), \ldots, h(x_n)\big) \in \mathbb{R}^n$ for the values of a hypothesis $h$ on its inputs. For $\gamma \in (0, 1]$, a deterministic \hyperref[def:learning-algorithm]{learning algorithm} $A^{\mathrm{weak}}$ taking values in $\mathcal{B}$ is a \textbf{$\gamma$-weak learner} over $\mathcal{B}$ if for all $n \in \mathbb{N}$ and all samples $\tilde{D}^n \in Z^n$ with $\tilde{y} \neq 0$, the hypothesis $h = A^{\mathrm{weak}}_n(\tilde{D}^n)$ satisfies $h(\tilde{D}^n) \neq 0$\footnote{The requirement $h(D^n) \neq 0$ rules out the trivial hypothesis that vanishes on the sample, which would satisfy the inequality with both sides equal to $0$ while carrying no information. } and
+		\begin{equation}
+			\big\langle \tilde{y}, h(\tilde{D}^n) \big\rangle_n \geq \gamma \, \| \tilde{y} \|_n \, \big\| h(\tilde{D}^n) \big\|_n.\footnote{Where $\langle \cdot, \cdot \rangle_n$ and $\|\cdot\|_n$ are the Euclidean inner product and norm on $\mathbb{R}^n$.}
+		\end{equation}
+		That is, the cosine of the angle between the targets and the values of the returned hypothesis on the sample is at least $\gamma$. The parameter $\gamma$ is again called the \textbf{edge}.\footnote{This is the edge since if the cosine of the angle being positive means that they are pointing in the same direction.}
+	\end{definition}
+
+  Even though this is a weak learner for real-valued targets, we will find that this can be applied to both regression and classification. 
+
+  \begin{definition}[Gradient Boosting]
+    \label{def:gradient-boosting}
+    Let $(X, \mathbb{R}, \ell)$ be a \hyperref[def:learning-problem]{learning problem} such that $\hat{y} \mapsto \ell(\hat{y}, y)$ is differentiable for every $y$, with derivative $\partial_1 \ell(\hat{y}, y)$, and assume that we are given a \hyperref[def:weak-learner-functional]{$\gamma$-weak learner} $A^{\mathrm{weak}}$ over a base class $\mathcal{B} \subseteq \mathcal{M}(X, \mathbb{R})$. Fix a number of rounds $T_n \in \mathbb{N}$ for each $n$ and a \textbf{shrinkage} (or \textbf{learning rate}) $\eta \in (0, 1]$. Then \textbf{gradient boosting} is the \hyperref[def:learning-algorithm]{learning algorithm} $A$ whose output $A_n(D^n)$ on a sample $D^n = \big((x_1, y_1), \ldots, (x_n, y_n)\big) \in Z^n$ is constructed in the following steps.
+    \begin{enumerate}
+      \item \textit{Initialize.} Set $f_0$ to be the best constant hypothesis,
+        \begin{equation}
+          f_0 \equiv c_0, \qquad c_0 \in \operatorname*{arg\,min}_{c \in \mathbb{R}} \sum_{i=1}^n \ell(c, y_i),
+        \end{equation}
+        assuming the minimum is attained.
+
+      \item For $t = 1, \ldots, T_n$:
+        \begin{enumerate}
+          \item \textit{Compute the pseudo-residuals.} Set
+            \begin{equation}
+              r_{t,i} \coloneqq -\partial_1 \ell\big(f_{t-1}(x_i), y_i\big), \qquad i = 1, \ldots, n,
+            \end{equation}
+            so that $r_t = -n \, \nabla R_{D^n}$, where the gradient of the empirical risk is taken with respect to the values $f_{t-1}(D^n) \in \mathbb{R}^n$. If $r_t = 0$, the empirical risk is stationary; stop and output $f_{t-1}$.
+
+          \item \textit{Call the weak learner.} Set $h_t \coloneqq A^{\mathrm{weak}}(D^n, r_t) \in \mathcal{B}$, a base hypothesis whose values on the sample point roughly in the direction of steepest descent.
+
+          \item \textit{Line search.} Set
+            \begin{equation}
+              \rho_t \in \operatorname*{arg\,min}_{\rho \in \mathbb{R}} R_{D^n}\big(f_{t-1} + \rho \, h_t\big),
+            \end{equation}
+						assuming the minimum is attained.\footnote{Many implementations replace the single line search by a separate line search in each leaf of a regression tree, which is Friedman's \textit{TreeBoost}. Some implementations don't even do this step, and often when gradient boosting is introduced, this line search step is omitted completely.}
+
+					\item \textit{Update.} Set\footnote{The shrinkage $\eta < 1$ deliberately takes only part of the optimal step. This slows the decrease of the empirical risk, but in practice it improves the risk on new data considerably, acting as a form of regularization alongside the number of rounds $T_n$.}
+            \begin{equation}
+              f_t \coloneqq f_{t-1} + \eta \, \rho_t \, h_t.
+            \end{equation}
+        \end{enumerate}
+
+      \item \textit{Output.} Return
+        \begin{equation}
+          A_n(D^n) \coloneqq f_{T_n} = c_0 + \eta \sum_{t=1}^{T_n} \rho_t h_t.
+        \end{equation}
+        For classification with labels in $\{\pm 1\}$, the output classifier is $\operatorname{sign}(f_{T_n})$.
+    \end{enumerate}
+  \end{definition}
+
+	\begin{example}[Gradient Boosting with Least Squares over Regression Trees]
+    \label{ex:gradient-boosting-regression-trees}
+		The standard example is least squares over regression trees: if $h$ minimizes $\sum_i (r_i - h(x_i))^2$ over a class closed under scaling, then $\langle r, h(D^n) \rangle_n = \| h(D^n) \|_n^2 \geq 0$, so the fit is never anticorrelated with the target, and the edge condition asks that it be bounded away from orthogonal.
+
     If we have regression trees as our \hyperref[def:weak-learner]{weak learners} (pratically the max depth is 8 to 32 rather than stumps) with the L2 loss function.  
     \begin{enumerate}
       \item The initial model will just constantly predict the average of the $y_i$'s. 
@@ -239,11 +349,55 @@
         \end{equation}
       \item In case where there are multiple samples running to the same leaf node, the predicted values of the terminal nodes are the average of the $y$'s of those samples. 
     \end{enumerate}
-  \end{example}
+	\end{example}
+
+	\begin{example}[Gradient Boosting with Regression Stumps]
+		\label{ex:gradient-boosting-toy}
+		Let $X = Y = \mathbb{R}$ with the squared loss $\ell(\hat{y}, y) = \frac{1}{2} (\hat{y} - y)^2$, and consider the sample $D^4$ with inputs and labels
+		\begin{equation}
+			(x_1, x_2, x_3, x_4) = (1, 2, 3, 4), \qquad (y_1, y_2, y_3, y_4) = (0, 2, 6, 10).
+		\end{equation}
+		The base class $\mathcal{B}$ consists of regression stumps $x \mapsto a \, \mathbbm{1}\{x \leq s\} + b \, \mathbbm{1}\{x > s\}$ with $a, b, s \in \mathbb{R}$, which are \hyperref[def:regression-tree]{regression trees} with two leaves. The weak learner is least squares over $\mathcal{B}$: it chooses the stump minimizing $\sum_i (\tilde{y}_{t,i} - h(x_i))^2$, whose leaf values are the averages of the targets in each leaf. On these four points, only the position of the threshold relative to the inputs matters, so there are three candidate splits, between $x = 1$ and $2$, between $2$ and $3$, and between $3$ and $4$. When the targets sum to zero, the best split is the one maximizing $\sum_j G_j^2 / |I_j|$ over its two leaves, where $G_j$ is the sum of the targets in leaf $j$, since this is exactly the decrease in the sum of squared errors. We take $\eta = 1$.
+
+		For squared loss the pseudo-residuals are the ordinary residuals, $\tilde{y}_{t,i} = y_i - f_{t-1}(x_i)$, and the line search always gives $\rho_t = 1$. Indeed, $\rho \mapsto \sum_i (\tilde{y}_{t,i} - \rho \, h_t(x_i))^2$ is minimized at $\rho_t = \langle \tilde{y}_t, h_t(\tilde{D}^4_t) \rangle_4 / \| h_t(\tilde{D}^4_t) \|_4^2$, and a least squares fit over a class closed under scaling satisfies $\langle \tilde{y}_t, h_t(\tilde{D}^4_t) \rangle_4 = \| h_t(\tilde{D}^4_t) \|_4^2$. So the weak learner has already chosen the right scale.
+
+		\textit{Initialization.} The best constant for squared loss is the mean label, so $f_0 \equiv c_0 = 4.5$, with empirical risk
+		\begin{equation}
+			R_{D^4}(f_0) = \frac{1}{4} \cdot \frac{1}{2} \big( 4.5^2 + 2.5^2 + 1.5^2 + 5.5^2 \big) = \frac{59}{8} = 7.375.
+		\end{equation}
+
+		\textit{Round 1.} The pseudo-residuals are $\tilde{y}_1 = (-4.5, -2.5, 1.5, 5.5)$. The three splits score
+		\begin{equation}
+			\underbrace{\frac{(-4.5)^2}{1} + \frac{4.5^2}{3}}_{\text{split } 1 \mid 2} = 27, \qquad \underbrace{\frac{(-7)^2}{2} + \frac{7^2}{2}}_{\text{split } 2 \mid 3} = 49, \qquad \underbrace{\frac{(-5.5)^2}{3} + \frac{5.5^2}{1}}_{\text{split } 3 \mid 4} \approx 40.3,
+		\end{equation}
+		so the weak learner splits between $x = 2$ and $x = 3$, giving
+		\begin{equation}
+			h_1(x) = -3.5 \cdot \mathbbm{1}\{x \leq 2.5\} + 3.5 \cdot \mathbbm{1}\{x > 2.5\}.
+		\end{equation}
+		The cosine between $\tilde{y}_1$ and $h_1(\tilde{D}^4_1) = (-3.5, -3.5, 3.5, 3.5)$ is $7 / \sqrt{59} \approx 0.91$, so this round has a large edge. With $\rho_1 = 1$, the new hypothesis takes the values $f_1(D^4) = (1, 1, 8, 8)$, and its empirical risk is $R_{D^4}(f_1) = \frac{1}{8}(1 + 1 + 4 + 4) = 1.25$.
+
+		\textit{Round 2.} The pseudo-residuals are now $\tilde{y}_2 = (-1, 1, -2, 2)$. The split chosen in round 1 has become useless: both of its leaves have residuals summing to zero, so it scores $0$. The other two splits score
+		\begin{equation}
+			\underbrace{\frac{(-1)^2}{1} + \frac{1^2}{3}}_{\text{split } 1 \mid 2} = \frac{4}{3}, \qquad \underbrace{\frac{(-2)^2}{3} + \frac{2^2}{1}}_{\text{split } 3 \mid 4} = \frac{16}{3},
+		\end{equation}
+		so the weak learner splits between $x = 3$ and $x = 4$, giving
+		\begin{equation}
+			h_2(x) = -\tfrac{2}{3} \cdot \mathbbm{1}\{x \leq 3.5\} + 2 \cdot \mathbbm{1}\{x > 3.5\}.
+		\end{equation}
+		The first stump captured the large jump between the low and high labels, and the second goes after the largest remaining error, at $x_4$. The cosine between $\tilde{y}_2$ and $h_2(\tilde{D}^4_2)$ is $\sqrt{8/15} \approx 0.73$, a smaller edge than in round 1, since the remaining residuals are less well described by a single split. The new hypothesis takes the values $f_2(D^4) = \big(\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{22}{3}, 10\big)$, with empirical risk
+		\begin{equation}
+			R_{D^4}(f_2) = \frac{1}{8} \Big( \tfrac{1}{9} + \tfrac{25}{9} + \tfrac{16}{9} + 0 \Big) = \frac{7}{12} \approx 0.583.
+		\end{equation}
+
+		\textit{Continuing.} We continue this process. In round 3, the pseudo-residuals are $\tilde{y}_3 = \big(-\tfrac{1}{3}, \tfrac{5}{3}, -\tfrac{4}{3}, 0\big)$, and the best split is again between $x = 2$ and $x = 3$, now with leaf values $\tfrac{2}{3}$ and $-\tfrac{2}{3}$. It partially undoes the first stump, which had overshot at $x_3$ and undershot at $x_2$. Unlike forward stagewise modeling with distinct terms, gradient boosting may return to the same split many times, each time correcting a little more. The empirical risk decreases to $R_{D^4}(f_3) = \tfrac{13}{36} \approx 0.361$, so the sequence of empirical risks is
+		\begin{equation}
+			7.375, \quad 1.25, \quad 0.583, \quad 0.361, \quad \ldots
+		\end{equation}
+		Since constants and stumps with the three thresholds span all functions on four points, the infimum of the empirical risk over $\operatorname{span}(\mathcal{B} \cup \{1\})$ is $0$, and with enough rounds $f_t$ will interpolate the labels. On noisy data this is exactly the \hyperref[ex:memorization]{memorization} we want to avoid, which is why the number of rounds $T_n$ and the shrinkage $\eta$ are the main levers for controlling the generalization gap.
+	\end{example}
 
   \begin{example}[Gradient Boosting Classification]
     \label{ex:gradient-boosting-classification}
- 
     If we have classification trees as our \hyperref[def:weak-learner]{weak learners}, then 
     \begin{enumerate}
       \item The initial model will just constantly predict the log odds $\log(C_{+} / C_{-})$, where $C_{\pm}$ is the number of ones and zeros in the whole dataset. For multiclass there is probably a softmax variant of this. 
@@ -251,12 +405,134 @@
     \end{enumerate}
   \end{example}
 
-  The general ideas are pretty much the same between AdaBoost and gradient boost. We iteratively build a strong learner from \hyperref[def:weak-learner]{weak learners}. A few differences, however, 
+  \begin{theorem}[AdaBoost is Gradient Boosting]
+    \label{prop:adaboost-is-gradient-boosting}
+    Consider the exponential loss $\ell_{\mathrm{exp}}(\hat{y}, y) = e^{-y \hat{y}}$ with labels in $\{\pm 1\}$, a base class $\mathcal{B} \subseteq \mathcal{M}(X, \{\pm 1\})$ closed under negation, and suppose that the weak learner returns a maximizer of $\langle r, h(D^n) \rangle_n$ over $\mathcal{B}$, that $\eta = 1$, and that we initialize with $f_0 = 0$ in place of the best constant. If $0 < \epsilon_t < \tfrac{1}{2}$ in every round, then gradient boosting produces the same hypotheses as \hyperref[def:adaboost]{AdaBoost}.
+  \end{theorem}
+  \begin{proof}
+    The pseudo-residuals are $r_{t,i} = y_i \, e^{-y_i f_{t-1}(x_i)}$. By the first step of the proof of \hyperref[thm:adaboost-fsam]{the stagewise theorem}, $e^{-y_i f_{t-1}(x_i)} = n \, R^{\mathrm{exp}}_{D^n}(f_{t-1}) \, w_t(i)$, so for $h \in \mathcal{B}$, using $y_i h(x_i) = 1 - 2 \, \mathbbm{1}\{h(x_i) \neq y_i\}$,
+    \begin{equation}
+      \big\langle r_t, h(D^n) \big\rangle_n = R^{\mathrm{exp}}_{D^n}(f_{t-1}) \sum_{i=1}^n w_t(i) \, y_i h(x_i) = R^{\mathrm{exp}}_{D^n}(f_{t-1}) \big(1 - 2 \epsilon(h)\big).
+    \end{equation}
+    Hence maximizing the correlation over $\mathcal{B}$ is the same as minimizing the weighted error, and the weak learner returns the hypothesis $h_t$ chosen by AdaBoost. Since every $h \in \mathcal{B}$ has $\| h(D^n) \|_n = 1$, the correlation is proportional to the cosine, so no normalization is lost. By the third step of the same proof, the line search gives $\rho_t = \tfrac{1}{2} \ln \frac{1 - \epsilon_t}{\epsilon_t} = \alpha_t$, and with $\eta = 1$ the update is $f_t = f_{t-1} + \alpha_t h_t$, which is the AdaBoost update.
+  \end{proof}
+
+  So AdaBoost is gradient boosting with three special choices: the exponential loss, base hypotheses with values in $\{\pm 1\}$, and no shrinkage. The features that seemed specific to AdaBoost become consequences of this view. Its sample weights are the magnitudes of the pseudo-residuals, its focus on misclassified points is the steepest descent direction of the exponential loss, and its vote weights come from an exact line search.
+
+	But there are differences though. First, AdaBoost dynamically weighs the importance of each weak model, while gradient boost weak learners are equally weighted by $\eta$. Second, AdaBoost actively focuses on the samples where the previous weak learner got wrong, but gradient boost reduces the whole loss in general. Third, gradient boosting usually uses trees larger than stumps since we need extra depth to attain the real-valued weak-learning condition. 
+
+\subsection{XGBoost}
+
+  \hyperref[def:gradient-boosting]{Gradient boosting} uses only the first derivative of the loss: the pseudo-residuals give a descent direction, the weak learner approximates it by least squares, and a line search chooses the step. XGBoost (Chen and Guestrin, 2016) makes two changes. First, it uses a second-order Taylor expansion of the loss, so that each round takes a Newton step rather than a gradient step. Second, it adds an explicit penalty on the complexity of each tree to the objective, and grows the tree to minimize this penalized objective directly, rather than by least squares on the pseudo-residuals. Since the penalty depends on the structure of the tree, we first make regression trees precise.
+
+  \begin{definition}[Regression Tree]
+    \label{def:regression-tree}
+    Let $X = \mathbb{R}^d$. A \textbf{regression tree} with $J$ leaves is a hypothesis of the form
+    \begin{equation}
+      h(x) = \sum_{j=1}^J w_j \, \mathbbm{1}\{x \in A_j\},
+    \end{equation}
+    where $A_1, \ldots, A_J$ is a partition of $X$ obtained from $X$ by recursively splitting a cell $A$ into $A \cap \{x_m \leq s\}$ and $A \cap \{x_m > s\}$ for some coordinate $m \in \{1, \ldots, d\}$ and threshold $s \in \mathbb{R}$, and $w = (w_1, \ldots, w_J) \in \mathbb{R}^J$ are the \textbf{leaf values}. The partition is called the \textbf{structure} of the tree. For a sample $D^n$, we write $I_j \coloneqq \{ i \colon x_i \in A_j \}$ for the indices of the sample points falling in leaf $j$.
+  \end{definition}
+
+	Another nice thing about XGBoost is that the weak learner doesn't just come from a black box. It is explicitly constructed in the steps of the algorithm. 
+
+  \begin{definition}[XGBoost]
+    \label{def:xgboost}
+    Let $(X, \mathbb{R}, \ell)$ be a \hyperref[def:learning-problem]{learning problem} with $X = \mathbb{R}^d$, such that $\hat{y} \mapsto \ell(\hat{y}, y)$ is twice differentiable and convex for every $y$, with derivatives $\partial_1 \ell$ and $\partial_1^2 \ell \geq 0$. Fix a number of rounds $T_n \in \mathbb{N}$ for each $n$, a \textbf{shrinkage} $\eta \in (0, 1]$, a maximum depth $M \in \mathbb{N}$, an $\ell^2$ penalty $\lambda > 0$ on the leaf values, and a penalty $\tau \geq 0$ per leaf, and define the complexity of a \hyperref[def:regression-tree]{regression tree} $h$ with $J$ leaves and leaf values $w$ as
+    \begin{equation}
+      \Omega(h) \coloneqq \tau J + \frac{\lambda}{2} \| w \|_2^2.
+    \end{equation}
+		Then \textbf{XGBoost} is the \hyperref[def:learning-algorithm]{learning algorithm} $A$ whose output $A_n(D^n)$ on a sample $D^n = \big( (x_i, y_i) \big)_{i=1}^n \in Z^n$ is constructed in the following steps.
+    \begin{enumerate}
+      \item \textit{Initialize.} Set $f_0 \equiv c_0$ to be a constant hypothesis, such as the best constant $c_0 \in \operatorname*{arg\,min}_{c \in \mathbb{R}} \sum_{i=1}^n \ell(c, y_i)$.
+
+      \item For $t = 1, \ldots, T_n$:
+        \begin{enumerate}
+					\item \textit{Compute the gradients and Hessians.} Set\footnote{This will change as we keep updating our function $f_t$ and so our weak learner will fit to these changing gradients and Hessians, resulting in a new weak learner.}
+            \begin{equation}
+              g_{t,i} \coloneqq \partial_1 \ell\big(f_{t-1}(x_i), y_i\big), \qquad k_{t,i} \coloneqq \partial_1^2 \ell\big(f_{t-1}(x_i), y_i\big), \qquad i = 1, \ldots, n.
+            \end{equation}
+
+          \item \textit{Form the second-order objective.} For a regression tree $h$, replace the change in loss $\sum_i \big[ \ell(f_{t-1}(x_i) + h(x_i), y_i) - \ell(f_{t-1}(x_i), y_i) \big]$ by its second-order Taylor expansion, and add the complexity penalty:
+            \begin{equation}
+              \tilde{L}_t(h) \coloneqq \sum_{i=1}^n \Big[ g_{t,i} \, h(x_i) + \frac{1}{2} \, k_{t,i} \, h(x_i)^2 \Big] + \Omega(h).
+            \end{equation}
+
+          \item \textit{Grow the tree.} Starting from the tree with a single leaf $A_1 = X$, repeatedly choose a leaf of depth less than $M$, a coordinate, and a threshold that maximize the \hyperref[lem:xgboost-leaf-values]{gain} of the split, and perform the split if the gain is positive. Stop when no leaf can be split with positive gain.\footnote{The XGBoost implementation instead grows each tree to the maximum depth and then prunes, from the bottom up, every split whose gain is negative. This allows a split with negative gain to be kept when a split below it has a large positive gain, which purely greedy stopping would never find.}
+
+          \item \textit{Set the leaf values.} For the resulting structure $A_1, \ldots, A_J$, set the leaf values to the minimizers of $\tilde{L}_t$ given by \hyperref[lem:xgboost-leaf-values]{the lemma below},
+            \begin{equation}
+              w_j^\ast = -\frac{G_{t,j}}{K_{t,j} + \lambda}, \qquad G_{t,j} \coloneqq \sum_{i \in I_j} g_{t,i}, \qquad K_{t,j} \coloneqq \sum_{i \in I_j} k_{t,i},
+            \end{equation}
+            and let $h_t$ be the resulting regression tree, which is our weak learner. 
+
+          \item \textit{Update.} Set
+            \begin{equation}
+              f_t \coloneqq f_{t-1} + \eta \, h_t.
+            \end{equation}
+        \end{enumerate}
+
+      \item \textit{Output.} Return
+        \begin{equation}
+          A_n(D^n) \coloneqq f_{T_n} = c_0 + \eta \sum_{t=1}^{T_n} h_t.
+        \end{equation}
+        For classification with labels in $\{\pm 1\}$, the output classifier is $\operatorname{sign}(f_{T_n})$.
+    \end{enumerate}
+  \end{definition}
+
+  There is no line search: the second-order expansion already determines the scale of each step, so the only remaining step-size parameter is the shrinkage $\eta$.
+
+  \begin{lemma}[Optimal Leaf Values and Split Gain]
+    \label{lem:xgboost-leaf-values}
+    Fix a round $t$ and a tree structure $A_1, \ldots, A_J$, and drop the subscript $t$. Over all leaf values $w \in \mathbb{R}^J$, the second-order objective $\tilde{L}(h)$ is uniquely minimized by $w_j^\ast = -G_j / (K_j + \lambda)$, with minimum value
+    \begin{equation}
+      \tilde{L}^\ast = -\frac{1}{2} \sum_{j=1}^J \frac{G_j^2}{K_j + \lambda} + \tau J.
+    \end{equation}
+    Consequently, splitting a leaf with index set $I$ into leaves with index sets $I_L \sqcup I_R = I$ decreases the optimal objective by the \textbf{gain}
+    \begin{equation}
+      \mathrm{Gain} = \frac{1}{2} \bigg[ \frac{G_L^2}{K_L + \lambda} + \frac{G_R^2}{K_R + \lambda} - \frac{(G_L + G_R)^2}{K_L + K_R + \lambda} \bigg] - \tau,
+    \end{equation}
+    where $G_L, K_L$ and $G_R, K_R$ are the sums of the gradients and Hessians over $I_L$ and $I_R$.
+  \end{lemma}
+  \begin{proof}
+    Since $h(x_i) = w_j$ for $i \in I_j$, the objective separates over the leaves:
+    \begin{equation}
+      \tilde{L}(h) = \sum_{j=1}^J \Big[ G_j w_j + \frac{1}{2} (K_j + \lambda) w_j^2 \Big] + \tau J.
+    \end{equation}
+    Each term is a quadratic in $w_j$ with leading coefficient $\tfrac{1}{2}(K_j + \lambda) > 0$, since $K_j \geq 0$ by convexity and $\lambda > 0$. It is uniquely minimized at $w_j^\ast = -G_j / (K_j + \lambda)$, with minimum value $-\tfrac{1}{2} G_j^2 / (K_j + \lambda)$. Summing over $j$ gives $\tilde{L}^\ast$. A split replaces the term for $I$ by the terms for $I_L$ and $I_R$, using $G = G_L + G_R$ and $K = K_L + K_R$, and adds one leaf, which costs $\tau$. The difference in $\tilde{L}^\ast$ is the gain.
+  \end{proof}
+
+  Two observations explain what XGBoost is doing.
+
   \begin{enumerate}
-    \item AdaBoost dynamically weighs the importance of each weak model, while gradient boost weak learners are equally weighted by $\eta$. 
-    \item AdaBoost actively focuses on the samples where the previous weak learner got wrong, but gradient boost reduces the whole loss in general. 
-    \item Gradient boost usually uses trees larger than stumps. 
+    \item \textit{Newton Steps.} Completing the square, each round's objective without the penalty is
+      \begin{equation}
+        \sum_{i=1}^n \Big[ g_{t,i} \, h(x_i) + \frac{1}{2} \, k_{t,i} \, h(x_i)^2 \Big] = \frac{1}{2} \sum_{i=1}^n k_{t,i} \bigg( h(x_i) - \Big( -\frac{g_{t,i}}{k_{t,i}} \Big) \bigg)^2 - \sum_{i=1}^n \frac{g_{t,i}^2}{2 \, k_{t,i}},
+      \end{equation}
+      whenever every $k_{t,i} > 0$. So with $\lambda = \tau = 0$, XGBoost fits a tree by weighted least squares to the Newton targets $-g_{t,i} / k_{t,i}$ with weights $k_{t,i}$. This is the second-order analogue of gradient boosting, which fits the first-order targets $-g_{t,i}$ with equal weights. In the language of \hyperref[def:weak-learner-functional]{the real-valued weak learner}, the natural geometry is now the Hessian-weighted inner product $\sum_i k_{t,i} r_i s_i$ rather than $\langle r, s \rangle_n$.
+
+    \item \textit{Regularization.} The penalty $\lambda$ shrinks every leaf value toward $0$, more strongly in leaves with little curvature, and $\tau$ makes a split worthwhile only if it decreases the objective by more than $\tau$. Together with the shrinkage $\eta$ and the maximum depth $M$, these replace the implicit regularization of gradient boosting by explicit terms in the objective that the tree is grown to minimize.
   \end{enumerate}
+
+  \begin{example}[XGBoost for Squared Loss]
+    \label{ex:xgboost-squared-loss}
+    Let $\ell(\hat{y}, y) = \frac{1}{2} (\hat{y} - y)^2$. Then $g_{t,i} = f_{t-1}(x_i) - y_i = -\tilde{y}_{t,i}$, the negative of the residual, and $k_{t,i} = 1$. So $K_j = |I_j|$ is the number of sample points in leaf $j$, and the optimal leaf value and its contribution to the gain are
+    \begin{equation}
+      w_j^\ast = \frac{\sum_{i \in I_j} \tilde{y}_{t,i}}{|I_j| + \lambda}, \qquad \frac{G_j^2}{K_j + \lambda} = \frac{\big( \sum_{i \in I_j} \tilde{y}_{t,i} \big)^2}{|I_j| + \lambda}.
+    \end{equation}
+    The leaf value is a shrunken average of the residuals in the leaf, which reduces to the ordinary average when $\lambda = 0$. The second quantity is often called the \textit{similarity score} of the leaf, and the gain of a split is half the sum of the similarity scores of the two children minus that of the parent, minus $\tau$.
+  \end{example}
+
+  \begin{example}[XGBoost for Logistic Loss]
+    \label{ex:xgboost-logistic-loss}
+    Let the labels lie in $\{0, 1\}$, and let $\ell(\hat{y}, y) = \log(1 + e^{\hat{y}}) - y \hat{y}$ be the logistic loss, so that $\hat{y}$ is a log-odds and $p = \sigma(\hat{y}) = 1/(1 + e^{-\hat{y}})$ the predicted probability. Writing $p_{t,i} \coloneqq \sigma(f_{t-1}(x_i))$, we get $g_{t,i} = p_{t,i} - y_i$ and $k_{t,i} = p_{t,i}(1 - p_{t,i})$, so the optimal leaf value is
+    \begin{equation}
+      w_j^\ast = \frac{\sum_{i \in I_j} (y_i - p_{t,i})}{\sum_{i \in I_j} p_{t,i}(1 - p_{t,i}) + \lambda}.
+    \end{equation}
+    With $\lambda = 0$, this is exactly the leaf value of Friedman's gradient boosting for the logistic loss, which takes one Newton step in each leaf. XGBoost uses the same Newton step to choose the tree structure as well. The best constant initialization is the log-odds $c_0 = \log \frac{\#\{i \colon y_i = 1\}}{\#\{i \colon y_i = 0\}}$.
+  \end{example}
+
+  Beyond the objective, much of XGBoost's practical success comes from systems engineering rather than statistics: split finding that handles missing values and sparse inputs by learning a default direction at each split, approximate split finding using weighted quantiles of each feature with weights $k_{t,i}$, row and column subsampling, and cache-aware parallel computation. The library's defaults are $\eta = 0.3$, $M = 6$, $\lambda = 1$, and $\tau = 0$.
 
 \subsection{XGBoost} 
 
