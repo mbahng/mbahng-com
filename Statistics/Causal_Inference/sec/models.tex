@@ -8,10 +8,10 @@
 		\begin{enumerate}
 			\item $A_i \in \{0, 1\}$, an indicator of whether person $i$ smoked,
 			\item $Y_i \in \{0, 1\}$, an indicator of whether person $i$ developed lung cancer,
-			\item $H_i \in \mathbb{R}^p$, ``health consciousness'' features (e.g.\ from survey responses),
+			\item $H_i \in \{0, 1\}$, an indicator of whether person $i$ has healthy habits. 
 			\item $G_i \in \{0, 1\}$, a genetic predisposition toward lung cancer.
 		\end{enumerate}
-		The data are drawn iid from an \textbf{observational distribution} $\mathbb{P}^{\mathrm{obs}}$ on $\mathcal{V} = \{0,1\} \times \{0,1\} \times \mathbb{R}^p \times \{0,1\}$:
+		The data are drawn iid from an observational distribution $\mathbb{P}^{\mathrm{obs}}$ on $\mathcal{V} = \{0,1\}^4$:
 		\begin{equation}
 			(A_i, Y_i, H_i, G_i) \overset{\text{iid}}{\sim} \mathbb{P}^{\mathrm{obs}}.
 		\end{equation}
@@ -33,12 +33,99 @@
 				\draw[->] (A) -- (Y);
 				\draw[->] (G) -- (Y);
 			\end{tikzpicture}
-			\caption{We assume that the genetics $G$ are indepndent of the health consciousness features $H$ and that whether a person smoked $A$ is indpendent of their genetics $G$ conditioned on their health habits $H$} 
+			\caption{We assume that the genetics $G$ are indepndent of the health habits features $H$ and that whether a person smoked $A$ is indpendent of their genetics $G$ conditioned on their health habits $H$} 
 			\label{fig:smoking}
 		\end{figure}
 	\end{example}
 
-	The ordering in our smoking example looks causal (genes and health consciousness come first, then smoking, then cancer). Unfortunately, Bayesian networks only allows us to model conditional associations, but we want to talk about \textit{causal effects}. In order to do so, we define the following. 
+	We have used a Bayesian network to model this distribution, but the ordering in our smoking example looks causal (genes and health habits come first, then smoking, then cancer). Unfortunately, Bayesian networks only allows us to model conditional associations, but we want to talk about causal effects. So, let's first clearly differentiate between associating something and causing something. Say that we have two random variables with their induced probability laws $X: (\Omega, \mathcal{F}, \mathbb{P}) \mapsto (S, \mathcal{S}, \mathbb{P}_X)$ and $Y: (\Omega, \mathcal{F}, \mathbb{P}) \mapsto (T, \mathcal{T}, \mathbb{P}_Y)$. We now have the joint random variable $(X, Y): (\Omega, \mathcal{F}, \mathbb{P}) \to (S \times T, \mathcal{S} \otimes \mathcal{T}, \mathbb{P}_{X, Y})$. 
+
+	Given an non-null event $B \in \mathcal{T}$ (given that a person smokes), we can define the \textit{conditional probability measures}, which is the measure defined on the trace $\sigma$-algebra $\Sigma_B = \{ E \cap B \colon E \in \mathcal{F}\}$.\footnote{which is a sub-$\sigma$-algebra of $\mathcal{F}$ since $B$ is measurable.} 
+	\begin{equation}
+		\mathbb{P}_{X\mid Y \in B} (A) \coloneqq \mathbb{P}(X \in A \mid Y \in B) = \frac{\mathbb{P}_{X, Y}(A \times B)} {\mathbb{P}_Y(B)} = \frac{\mathbb{P}(X \in A, Y \in B)}{\mathbb{P}(Y \in B)}
+	\end{equation}
+	Therefore, $P_{X \mid Y \in B}$ is a measure only on the subset of events where $Y \in B$, so it really is looking at a subset of the population.  
+
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[
+			table/.style={
+				matrix of nodes,
+				nodes={minimum width=1.6cm, minimum height=0.8cm, anchor=center},
+				column sep=-\pgflinewidth, row sep=-\pgflinewidth
+			},
+			c/.style={draw},
+			zc/.style={draw, fill=gray!20, text=gray}
+		]
+			% Joint distribution
+			\matrix (J) [table] {
+				& $X = 0$ & $X = 1$ & \\
+				$Y = 0$ & |[c]| $0.70$ & |[c]| $0.05$ & $0.75$ \\
+				$Y = 1$ & |[c]| $0.15$ & |[c]| $0.10$ & $0.25$ \\
+				& $0.85$ & $0.15$ & $1$ \\
+			};
+			\node[above=0.3cm of J.north, font=\bfseries] {Joint $\mathbb{P}_{X,Y}$};
+
+			% Conditional distribution given Y = 0
+			\matrix (C) [table, right=1.2cm of J] {
+				& $X = 0$ & $X = 1$ & \\
+				$Y = 0$ & |[c]| $\tfrac{14}{15}$ & |[c]| $\tfrac{1}{15}$ & $1$ \\
+				$Y = 1$ & |[zc]| $0$ & |[zc]| $0$ & $0$ \\
+				& $\tfrac{14}{15}$ & $\tfrac{1}{15}$ & $1$ \\
+			};
+			\node[above=0.3cm of C.north, font=\bfseries] {Conditional $\mathbb{P}(\,\cdot \mid Y = 0)$};
+		\end{tikzpicture}
+		\caption{Left: joint distribution of smoking $Y$ and lung cancer $X$, with marginals in the margins. Right: the same table conditioned on $Y = 0$. The $Y = 1$ row is discarded and the $Y = 0$ row is renormalized by $\mathbb{P}(Y = 0) = 0.75$, so conditioning restricts attention to the subpopulation of non-smokers.}
+		\label{fig:smoking-conditioning}
+	\end{figure}
+
+	What if we want to ban smoking?\footnote{This happens in practice, through real-world policies.} Then, rather than simply conditioning, we want to force the whole population to take values in $B$. What does this mean mathematically? Conditioning left the random variables alone and changed the measure: we kept $(X, Y)$ but replaced $\mathbb{P}$ by $\mathbb{P}(\,\cdot \mid Y \in B)$, discarding every $\omega$ with $Y(\omega) \notin B$. Intervening does the opposite: it keeps the measure and changes the map. Every $\omega \in \Omega$ stays in the population, but the mechanism that generates $Y$ is overwritten. A naive way is to simply just set $X = 0$ constantly and keep the joint measure with the $\sigma$-algebra. 
+
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[
+			table/.style={
+				matrix of nodes,
+				nodes={minimum width=1.6cm, minimum height=0.8cm, anchor=center},
+				column sep=-\pgflinewidth, row sep=-\pgflinewidth
+			},
+			c/.style={draw},
+			zc/.style={draw, fill=gray!20, text=gray}
+		]
+			% Joint distribution
+			\matrix (J) [table] {
+				& $X = 0$ & $X = 1$ & \\
+				$Y = 0$ & |[c]| $0.70$ & |[c]| $0.05$ & $0.75$ \\
+				$Y = 1$ & |[c]| $0.15$ & |[c]| $0.10$ & $0.25$ \\
+				& $0.85$ & $0.15$ & $1$ \\
+			};
+			\node[above=0.3cm of J.north, font=\bfseries] {Joint $\mathbb{P}_{X,Y}$};
+
+			% Intervened distribution given Y = 0
+			\matrix (C) [table, right=1.2cm of J] {
+				& $X = 0$ & $X = 1$ & \\
+				$Y = 0$ & |[c]| $0.70$ & |[c]| $0.05$ & $0.75$ \\
+				$Y = 0$ & |[zc]| $0.15$ & |[zc]| $0.10$ & $0.25$ \\
+				& $0.85$ & $0.15$ & $1$ \\
+			};
+			\node[above=0.3cm of C.north, font=\bfseries] {Intervened $\mathbb{P}(\,\cdot \mid Y = 0)$};
+		\end{tikzpicture}
+	\end{figure}
+
+	The problem with this approach is that since $\omega \mapsto X(\omega)$ is just a measurable function, and nothing in this function says that $X$ depends on $Y$. Therefore, if we replace $Y$ with a constant value, then $X(\omega)$ hasn't changed at all, so $P(X \in A \mid Y = y) = \mathbb{P}(X \in A)$, so the overriding never \textit{propagates} to $X$. In fact, a joint law $\mathbb{P}_{X, Y}$ alone cannot express this, and this is a fundamental limitation of probability. In order to record \textit{how} $X$ is produced from $Y$, we need $X$ written as a function of $Y$ and the remaining randomness $U$, say 
+	\begin{equation}
+	  X = f(Y, U) \iff X(\omega) = f(Y(\omega), U(\omega))
+	\end{equation}
+	This formulation allows us to override $Y = y$ at exactly the right level, where we can define the measurable function 
+	\begin{equation}
+		X^{(Y = y)}(\omega) \coloneqq f(y, U(\omega))
+	\end{equation}
+	as the potential outcome of ``what $X$ would have been had $Y$ been $y$.'' Then, we can write something like 
+	\begin{equation}
+		\mathbb{P}(X \in A \mid \doop(Y = y)) = \mathbb{P}(X^{(Y = y)} \in A)
+	\end{equation}
+
+	This allows us to model causal assumptions, though these functions $f$, called \textit{mechanisms}. We introduce this in a structural causal model. 
 
 \subsection{Structural Causal Models}
 
@@ -46,65 +133,94 @@
 		\label{def:scm}
 		A \textbf{structural causal model} (SCM) $M$ consists of 
 		\begin{enumerate}
-		  \item \textit{Endogenous Variables}. $d$ observable random variables $V = (V_1, \ldots, V_d)$ taking values in $\mathcal{V} = \prod_{j=1}^d \mathcal{V}_j$. 
+		  \item \textit{Endogenous Variables}. Observable random variables $V = (V_1, \ldots, V_d)$ taking values in $\mathcal{V} = \prod_{j=1}^d \mathcal{V}_j$. 
 
-		  \item \textit{Exogenous Variables}. $d$ latent/noise independent random variables $U = (U_1, \ldots, U_d)$ with distribution $\mathbb{P}_U$. 
+			\item \textit{Exogenous Variables}. Latent/noise independent random variables $U = (U_1, \ldots, U_d)$ with distribution $\mathbb{P}_U$.\footnote{We emphasize that this is independent since we want there to be no unmeasured common causes.}
 
-			\item \textit{Structural Equations}. Equations of the form 
+			\item \textit{Structural Equations}. Equations of the form\footnote{the functions $f_j$ are fixed, deterministic, and usually unknown physical mechanisms that map the latent variables to the observables.}
 				\begin{equation}
 					V_j \coloneqq f_j(\mathrm{pa}_j, U_j), \quad j = 1, \ldots, d, \; \mathrm{pa}_j \subseteq \{V_1, \ldots, V_d\} \setminus \{V_j\}
 				\end{equation}
-				such that the directed graph $(V, E)$ with an edge $V_i \to V_j$ whenever $V_i \in \mathrm{pa}_j$ is acyclic.\footnote{This is the causal DAG associated with $M$, which drops the $f$'s and leaves only which variables cause which.}
+				where the $f_j$ are called \textbf{mechanisms}, such that the directed graph $(V, E = \{V_i \to V_j \colon \forall V_i \in \pa_j, j = 1, \ldots, d \})$ is acyclic.\footnote{This is the causal DAG associated with $M$, which drops the $f$'s and leaves only which variables cause which.}
 
-			\item \textit{Observation Distribution}. Solving the equations expresses $V$ as a function of $U$, and the distribution of $V$ is the \textbf{observational distribution} $\mathbb{P}_M$ on $\mathcal{V}$.
+			\item \textit{Observation Distribution}. Solving the equations expresses $V$ as a function of $U$, and the distribution of $V$ is the \textbf{observational distribution} $\mathbb{P}_M$ on $\mathcal{V}$. 
 		\end{enumerate}
 	\end{definition}
-
-	For now, we just interpret the associated DAG as having edges that encodes \textit{causal} relationships, not just associations. Nothing about this is causal yet, until we talk about interventions. 
-
+	
 	\begin{example}[Smoking]
 	  \label{ex:smoking-scm}
-	  Recall the variables of Example~\ref{ex:smoking-setup}, and let $V = (G, H, A, Y)$ with independent exogenous variables $U = (U_G, U_{H}, U_A, U_Y)$. The SCM with structural equations
-	  \begin{equation}
-	    G \coloneqq f_G(U_G), \qquad
-	    H \coloneqq f_{H}(U_{H}), \qquad
-	    A \coloneqq f_A(H, U_A), \qquad
-	    Y \coloneqq f_Y(G, H, A, U_Y)
-	  \end{equation}
-	  has parents $\mathrm{pa}_G = \mathrm{pa}_{H} = \varnothing$, $\mathrm{pa}_A = \{H\}$, and $\mathrm{pa}_Y = \{G, H, A\}$, so its graph is the DAG in Figure~\ref{fig:smoking}. 
-
-		The functions $f_G, f_{H}, f_A, f_Y$ are fixed, deterministic, and usually unknown physical mechanisms, and the exogenous variables capture unmeasured causes and individual idiosyncrasies; the randomness comes from sampling an individual from the population. Each structural equation encodes causal assumptions: $G$ does not appear in $f_A$ (genetics affect smoking only through health habits), and the independence of $U$ means there are no unmeasured common causes.
-
-	  For a concrete instance, let $\sigma(t) = 1/(1 + e^{-t})$, take
-	  $U_G, U_A, U_Y \sim \mathrm{Unif}[0,1]$ and $U_{H} \sim N(0, I_p)$. We will set the following. 
-		\begin{enumerate}
-			\item \textit{Genetics}. Set $U_G \sim \mathrm{Unif}[0, 1]$ and set $G = \mathbbm{1}\{U_G \leq \pi\}$ for some parameter $\pi$. 
-
-			\item \textit{Health Consciousness}. Let $U_H \sim N(0, I_p)$ and juset set $H = U_H$. 
-
-			\item \textit{Smoking}. Since your smoking habits may be dependent on your health consciousness, we can let $\sigma(\beta^T H)$ be the probability that you will smoke and $A = \mathbbm{1}\{ U_A \leq \sigma(\beta^T H) \}$. 
-
-			\item \textit{Cancer}. Your probability of cancer might be modeled as a linear combination of all of these effects, so set $Y = \mathbbm{1}\{U_Y \leq \sigma(\alpha_0 + \alpha_G G + \alpha_{H}^\top H + \alpha_A A)\}$. 
-		\end{enumerate}
-		So, our parameters are $\pi \in [0,1]$, $\beta, \alpha_{H} \in \mathbb{R}^p$, and $\alpha_0, \alpha_G, \alpha_A \in \mathbb{R}$. Then $\mathbb{P}_M(A = 1 \mid H = h) = \sigma(\beta^\top h)$ and $\mathbb{P}_M(Y = 1 \mid G = g, H = h, A = a) = \sigma(\alpha_0 + \alpha_G g + \alpha_{H}^\top h + \alpha_A a)$,
-	  and the observational distribution factorizes as
+	  Recall the variables of Example~\ref{ex:smoking-setup}, and let $V = (G, H, A, Y)$ with independent exogenous variables $U = (U_G, U_H, U_A, U_Y)$. The SCM can be represented as below. The observational distribution factorizes as
 	  \begin{equation}
 	    p(a, y, h, g) = p(g)\, p(h)\, p(a \mid h)\, p(y \mid g, h, a),
 	  \end{equation}
-	  matching the Bayesian network of Example~\ref{ex:smoking-setup}. The parameter $\alpha_A$ governs the causal effect of smoking: if $\alpha_A = 0$, then $f_Y$ ignores $A$, and smoking has no effect on cancer, even though $A$ and $Y$ remain associated through $H$ whenever $\beta \neq 0$ and $\alpha_{H} \neq 0$.
+
+		\begin{figure}[H]
+			\centering
+			\begin{minipage}[c]{0.48\textwidth}
+				\centering
+				\begin{align*}
+					G & \coloneqq f_G(U_G) \\
+					H & \coloneqq f_{H}(U_{H}) \\
+					A & \coloneqq f_A(H, U_A) \\
+					Y & \coloneqq f_Y(G, H, A, U_Y)
+				\end{align*}
+			\end{minipage}
+			\hfill
+			\begin{minipage}[c]{0.48\textwidth}
+				\centering
+				\begin{tikzpicture}[var/.style={circle, draw, minimum size=8mm}, >={Stealth}]
+					\node[var] (H) at (0, 1.8)   {$H$};
+					\node[var] (G) at (2.6, 1.8) {$G$};
+					\node[var] (A) at (0, 0)     {$A$};
+					\node[var] (Y) at (2.6, 0)   {$Y$};
+					\draw[->] (H) -- (A);
+					\draw[->] (H) -- (Y);
+					\draw[->] (A) -- (Y);
+					\draw[->] (G) -- (Y);
+				\end{tikzpicture}
+			\end{minipage}
+		\end{figure}
+
+		Here are our causal assumptions. 
+		\begin{enumerate}
+			\item \textit{Causes}. Your health habits cause your smoking habits, and your genetics, habits, and your smoking causes your lung cancer. 
+
+		  \item \textit{Confounder}. Your habits $H$ is a common cause of your smoking and lung cancer, so it is a confounding variable. So, $A \notindep Y$ in general, but they are conditionally independent given $H$, i.e. $A \indep Y \mid H$. 
+
+			\item \textit{Collider}. $Y$ is a common effect of $A, H, G$. In general, $H \indep G$ but since $H$ causes $A$, $H \notindep A$. However, if we condition on $Y$, then $H$ and $G$ may become dependent, so $H \notindep G \mid Y$. 
+		\end{enumerate}
+
+	  For a concrete instance, let $\sigma(t) = 1/(1 + e^{-t})$, take
+	  $U_G, U_H, U_A, U_Y \sim \mathrm{Unif}[0,1]$ independent. We will set the following. 
+		\begin{enumerate}
+			\item \textit{Genetics}. Set $U_G \sim \mathrm{Unif}[0, 1]$ and set $G = \mathbbm{1}\{U_G \leq \pi\}$ for some parameter $\pi$. 
+
+			\item \textit{Health Habits}. Set $H = \mathbbm{1}\{U_H \leq \rho\}$ for some parameter $\rho$, so $H \sim \mathrm{Bern}(\rho)$. 
+
+			\item \textit{Smoking}. Since your smoking habits may be dependent on your health habits, we can let $\sigma(\beta H)$ be the probability that you will smoke and $A = \mathbbm{1}\{ U_A \leq \sigma(\beta H) \}$. 
+
+			\item \textit{Cancer}. Your probability of cancer might be modeled as a linear combination of all of these effects, so set $Y = \mathbbm{1}\{U_Y \leq \sigma(\alpha_0 + \alpha_G G + \alpha_{H} H + \alpha_A A)\}$. 
+		\end{enumerate}
+		Composing all of these functions together, we get 
+		\begin{equation}
+		  Y = g(U_G, U_H, U_A, U_Y) = \mathbbm{1}\big\{ U_Y \leq \sigma\big( \alpha_0 + \alpha_G \mathbbm{1}\{U_G \leq \pi\} + \alpha_{H} \mathbbm{1}\{U_H \leq \rho\} + \alpha_A \mathbbm{1}\{ U_A \leq \sigma(\beta \mathbbm{1}\{U_H \leq \rho\}) \} \big) \big\}
+		\end{equation}
+		with parameters $\pi, \rho \in [0,1]$ and $\beta, \alpha_0, \alpha_G, \alpha_H, \alpha_A \in \mathbb{R}$. 
 	\end{example}
 
 	Now we introduce some causal structure. What this means intuitively is that we want to take some subset of the endogenous variables $A$ and ``manually set them'' to some fixed variable $a$. For example, if we wanted to ban smoking, then we would set $A = 0$. 
 
 	\begin{definition}[Intervention]
 		\label{def:intervention}
-		Let $M$ be an SCM, $A \subseteq V$, and $a$ a value of $A$. The \textbf{intervened model} $M_{\doop(A = a)}$ is obtained from $M$ by replacing the structural equation of each variable in $A$ with the constant assignment $A \coloneqq a$, leaving all other equations and $\mathbb{P}_U$ unchanged. 
+		Let $M$ be an SCM, $A \subseteq V$ be the set of random variables that we wish to intervene, and $a$ the value in which we wish to intervene for $A$. The \textbf{intervened model} is a structural causal model $M_{\doop(A = a)}$ with the following. 
 		\begin{enumerate}
-			\item \textit{Intervened Causal DAG}. The \textbf{intervened causal DAG} is the original DAG but with all incoming edges into $A$ deleted and setting $A = a$. 
+		  \item \textit{Structural Equations}. The structural equations are obtained by replacing the structural equation of each variable in $A$ with the constant assignment $A = a$, leaving all other equations and $\mathbb{P}_U$ unchanged. 
 
-		  \item \textit{Interventional Distribution}. The \textbf{interventional distribution} is the joint distribution of $V$ under the new intevened Causal DAG, written 
+			\item \textit{Intervened Causal DAG}. The \textbf{intervened causal DAG} is the causal DAG of the new structural equations, obtained by replacing the original DAG but with all incoming edges into $A$ deleted and setting $A = a$. 
+
+		  \item \textit{Interventional Distribution}. The \textbf{interventional distribution} is the joint distribution of $V$ under the new intevened causal DAG. 
 				\begin{equation}
-				  \mathbb{P}(\cdot \mid \doop(A = a))
+					\mathbb{P}( \cdot \in E \mid \doop(A = a)) 
 				\end{equation}
 				We write $\mathbb{E}_M[\,\cdot \mid \doop(A = a)]$ for expectation under it.
 		\end{enumerate}
@@ -112,82 +228,67 @@
 
 	\begin{example}[Banning Smoking]
 	  \label{ex:banning-smoking}
-	  Consider the SCM $M$ of Example~\ref{ex:smoking-scm}. Banning smoking corresponds to the intervention $\doop(A = 0)$, and the intervened model $M_{\doop(A = 0)}$ has structural
-	  equations
-		\begin{align}
-			G & \coloneqq f_G(U_G) \\ 
-			H & \coloneqq f_{H}(U_{H}) \\
-			A & \coloneqq 0 \\
-			Y & \coloneqq f_Y(G, H, 0, U_Y)
-		\end{align}
+	  Consider the SCM $M$ of Example~\ref{ex:smoking-scm}. Banning smoking corresponds to the intervention $\doop(A = 0)$, and the intervened model $M_{\doop(A = 0)}$ is the following. 
 
-	  Only the equation for $A$ changes, and since $A$ no longer depends on $H$, the edge $H \to A$ disappears from the causal DAG. In particular, $G$ and $H$ keep their population distribution, and the mechanism $f_Y$ turning genes, health habits, and smoking into cancer is unchanged.
+		\begin{figure}[H]
+			\centering
+			\begin{minipage}[c]{0.48\textwidth}
+				\centering
+				\begin{align*}
+					G & \coloneqq f_G(U_G) \\
+					H & \coloneqq f_{H}(U_{H}) \\
+					A & \coloneqq 0 \\
+					Y & \coloneqq f_Y(G, H, 0, U_Y)
+				\end{align*}
+			\end{minipage}
+			\hfill
+			\begin{minipage}[c]{0.48\textwidth}
+				\centering
+				\begin{tikzpicture}[var/.style={circle, draw, minimum size=8mm},
+				                    cond/.style={var, fill=gray!20}, >={Stealth}]
+					\node[var]  (H) at (0, 1.8)   {$H$};
+					\node[var]  (G) at (2.6, 1.8) {$G$};
+					\node[cond] (A) at (0, 0)     {$0$};
+					\node[var]  (Y) at (2.6, 0)   {$Y$};
+					\draw[->] (H) -- (Y);
+					\draw[->] (A) -- (Y);
+					\draw[->] (G) -- (Y);
+				\end{tikzpicture}
+			\end{minipage}
+			\caption{Only the equation for $A$ changes, and since $A$ no longer depends on $H$, the edge $H \to A$ disappears from the causal DAG. In particular, $G$ and $H$ keep their population distribution, and the mechanism $f_Y$ turning genes, health habits, and smoking into cancer is unchanged.}
+			\label{fig:banning-smoking}
+		\end{figure}
 
-	  \begin{figure}[H]
-	    \centering
-	    \begin{tikzpicture}[var/.style={circle, draw, minimum size=8mm},
-	                        cond/.style={var, fill=gray!20}, >={Stealth}]
-	      \node[var]  (H) at (0, 1.8)   {$H$};
-	      \node[var]  (G) at (2.6, 1.8) {$G$};
-	      \node[cond] (A) at (0, 0)     {$0$};
-	      \node[var]  (Y) at (2.6, 0)   {$Y$};
-	      \draw[->] (H) -- (Y);
-	      \draw[->] (A) -- (Y);
-	      \draw[->] (G) -- (Y);
-	    \end{tikzpicture}
-	    \caption{The graph of $M_{\doop(A = 0)}$. The intervention sets $A$ to $0$ and removes
-	      the edge $H \to A$, while all other edges and mechanisms are unchanged.}
-	    \label{fig:banning-smoking}
-	  \end{figure}
+		Now, let's compute the distribution of $Y$ under the intervened model and compare it to what happens if we just condition it. 
 
+		\begin{enumerate}
+		  \item \textit{Interventional}. We want to answer: what is the cancer risk if we set a random person's smoking to $0$? We have $Y = f_Y (G, H, 0, U_Y)$, with $G \sim \mathrm{Bern}(\pi)$ and $H \sim \mathrm{Bern}(\rho)$ independent, which results in the cancer rate of 
+				\begin{align}
+					\mathbb{P}(Y = 1 \mid \doop(A = 0)) & = \sum_{g, h \in \{0, 1\}} \mathbb{P}(Y = 1 \mid G = g, H = h, \doop(A = 0)) \, \mathbb{P}(G = g, H = h \mid \doop(A = 0)) \\ 
+																							& = \sum_{g, h \in \{0, 1\}} \mathbb{P}(Y = 1 \mid G = g, H = h, \doop(A = 0)) \, \mathbb{P}(G = g) \, \mathbb{P}(H = h)
+				\end{align}
+				where $\mathbb{P}(G = g, H = h \mid \doop(A = 0)) = \mathbb{P}(G = g, H = h)$ since $G, H$ are not functions of $A$, and since collider $Y$ is not conditioned, we have $G \indep H$ so $\mathbb{P}(G = g, H = h) = \mathbb{P}(G = g) \, \mathbb{P}(H = h)$. Therefore, the whole thing evaluates to 
+				\begin{equation}
+					\mathbb{P}(Y = 1 \mid \doop(A = 0)) = \sum_{g, h \in \{0,1\}} \sigma(\alpha_0 + \alpha_G g + \alpha_H h)\, \pi^g (1 - \pi)^{1-g}\, \rho^h (1 - \rho)^{1-h}.
+				\end{equation}
 
+			\item \textit{Observational}. We want to answer whether smoking and cancer are associated in this population? The cancer rate among people who \textit{chose} not to smoke is $\mathbb{P}_M(Y = 1 \mid A = 0)$.  
+				\begin{align}
+					\mathbb{P}_M (Y = 1 \mid A = 0) & = \sum_{g, h \in \{0, 1\}} \mathbb{P}_M (Y = 1 \mid G = g, H = h, A = 0) \, \mathbb{P}_M (G = g, H = h \mid A = 0) \\ 
+																					& = \sum_{g, h \in \{0, 1\}} \mathbb{P}_M (Y = 1 \mid G = g, H = h, A = 0) \, \mathbb{P}_M (G = g) \, \mathbb{P}_M (H = h \mid A = 0)
+				\end{align}
+				where $\mathbb{P}_M (G = g, H = h \mid A = 0) = \mathbb{P}_M (G = g) \, \mathbb{P}_M (H = h \mid A = 0)$ since $G \indep H \mid A$. So, we must compute $\mathbb{P}(H = h \mid A = 0)$, which we can do using Bayes rule. Since $\mathbb{P}_M (A = 0 \mid H = h) = \sigma(-\beta h)$, we get 
+				\begin{equation}
+					\mathbb{P}(H = 1 \mid A = 0) = \frac{\mathbb{P}(A = 0 \mid H = 1) \mathbb{P}(H = 1)}{\mathbb{P}(A = 0)} = \frac{\sigma(-\beta) \rho}{\sigma(-\beta) \rho + \sigma(0) (1 - \rho)} = \rho_0
+				\end{equation}
+				Therefore, the whole thing evaluates to 
+				\begin{equation}
+					\mathbb{P}_M(Y = 1 \mid A = 0) = \sum_{g, h \in \{0,1\}} \sigma(\alpha_0 + \alpha_G g + \alpha_H h)\, \pi^g (1 - \pi)^{1-g}\, \rho_0^h (1 - \rho_0)^{1-h}.
+				\end{equation}
+		\end{enumerate}
 
-	  In the concrete instance, $G$, $H$, and $U_Y$ are independent in $M_{\doop(A = 0)}$, so
-	  \begin{equation}
-	    \mathbb{P}_M(Y = 1 \mid \doop(A = 0)) = \mathbb{E}\bigl[\sigma(\alpha_0 + \alpha_G G + \alpha_{H}^\top H)\bigr], \qquad G \sim \mathrm{Bern}(\pi), \; H \sim N(0, I_p) \text{ independent}.
-	  \end{equation}
-	  Compare this with the observational quantity $\mathbb{P}_M(Y = 1 \mid A = 0)$, the cancer rate among people who \emph{chose} not to smoke. Since $\sigma(-t) = 1 - \sigma(t)$ and $H$ is symmetric, $\mathbb{P}_M(A = 0) = 1/2$, and conditioning on $A = 0$ tilts the distribution of $H$ to the density
-	  \begin{equation}
-	    p(h \mid A = 0) = 2\, \varphi(h)\, \sigma(-\beta^\top h),
-	  \end{equation}
-	  where $\varphi$ is the $N(0, I_p)$ density, so that
-	  \begin{equation}
-	    \mathbb{P}_M(Y = 1 \mid A = 0) = \mathbb{E}\bigl[\sigma(\alpha_0 + \alpha_G G + \alpha_{H}^\top H) \bigm| A = 0\bigr], \qquad H \mid A = 0 \sim p(h \mid A = 0).
-	  \end{equation}
-	  Both quantities evaluate the same function of $(G, H)$, but the ban averages over the whole population, while conditioning averages over non-smokers, who differ systematically in health consciousness. They generally differ whenever $\beta \neq 0$ and $\alpha_{H} \neq 0$: seeing is not doing.
+		Both quantities evaluate the same function of $(G, H)$, but the intervention averages over the whole population $\mathbb{P}(H = h)$, while conditioning averages over non-smokers $\mathjbb{P}(H = h \mid A = 0)$, who differ systematically in health habits. This is the single factor in which the two distributions differ, and the two will agree when $\mathbb{P}(H = h \mid A = a) = \mathbb{P}(H = h)$, i.e. when smoking is independent of health habits. 
 	\end{example}
-
-	In the smoking SCM, the two distributions differ in a single factor. Since $G$ is independent of $(H, A)$, conditioning on $A = a$ gives
-	\begin{equation}
-		p(y, h, g \mid A = a)
-		= \frac{p(g)\, p(h)\, p(a \mid h)\, p(y \mid g, h, a)}{p(a)}
-		= p(y \mid g, h, a)\, p(g)\, {\color{red!60!black} p(h \mid a)},
-	\end{equation}
-	while the intervened model deletes the factor $p(a \mid h)$, giving
-	\begin{equation}
-		p(y, h, g \mid \doop(A = a))
-		= p(y \mid g, h, a)\, p(g)\, {\color{blue!60!black} p(h)}.
-	\end{equation}
-	Both use the same mechanism $p(y \mid g, h, a)$ for cancer, but average it over different populations.
-	\begin{enumerate}
-		\item \textit{Conditioning} ($A = a$) describes the subpopulation of people \emph{observed} with smoking status $a$. Because health consciousness influences smoking, this subpopulation is selected on $H$: for instance, $p(h \mid A = 1)$ puts more mass on low health consciousness than $p(h)$ does.
-
-		\item \textit{Intervening} ($\doop(A = a)$) describes the \emph{entire} population forced to smoking status $a$. Here $p(h)$ is the marginal distribution over everyone, including health-conscious people who would never have smoked on their own.
-	\end{enumerate}
-	Marginalizing over $(G, H)$, these correspond to two different questions:
-	\begin{enumerate}
-	  \item Are smoking and cancer associated in this population? 
-			\begin{equation}
-				\mathbb{P}(Y = 1 \mid A = a) = \sum_{g} \int p(Y = 1 \mid g, h, a)\, p(g)\, p(h \mid a)\, dh
-			\end{equation}
-
-		\item What is the cancer risk if we set a random person's smoking to $a$? 
-			\begin{equation}
-				\mathbb{P}(Y = 1 \mid \doop(A = a)) = \sum_{g} \int p(Y = 1 \mid g, h, a)\, p(g)\, p(h)\, dh
-			\end{equation}
-	\end{enumerate}
-
-	The first is \textbf{observational} (association), and the second is \textbf{interventional} (a population causal effect). In the interventional quantity, the randomness is over sampling an individual, that is, over $(G, H, U_Y)$, with $A$ fixed by us rather than chosen by the individual. The two agree when $p(h \mid a) = p(h)$, that is, when smoking is independent of health consciousness, as in a randomized experiment.
 
 \subsection{Causal Models}
 
@@ -264,13 +365,13 @@
 	\begin{theorem}[A Joint Distribution Cannot Represent Interventions]
 		\label{thm:joint-not-causal}
 		Let $\mathbb{P}^{\mathrm{obs}}$ satisfy positivity,
-		$0 < \mathbb{P}^{\mathrm{obs}}(A = 1 \mid H = h) < 1$ for all $h$. Then there exist
+		$0 < \mathbb{P}^{\mathrm{obs}}(A = 1 \mid H = h) < 1$ for all $h \in \{0,1\}$. Then there exist
 		SCMs $M$ and $M'$ with $\mathbb{P}_M = \mathbb{P}_{M'} = \mathbb{P}^{\mathrm{obs}}$ such that,
 		for $a \in \{0, 1\}$,
 		\begin{align}
 			\mathbb{P}_M(Y = 1 \mid \doop(A = a))
-			&= \sum_{g \in \{0,1\}} \int_{\mathbb{R}^p}
-				 \mathbb{P}^{\mathrm{obs}}(Y = 1 \mid G = g, H = h, A = a)\, p(g)\, p(h)\, dh, \\
+			&= \sum_{g, h \in \{0,1\}}
+				 \mathbb{P}^{\mathrm{obs}}(Y = 1 \mid G = g, H = h, A = a)\, p(g)\, p(h), \\
 			\mathbb{P}_{M'}(Y = 1 \mid \doop(A = a))
 			&= \mathbb{P}^{\mathrm{obs}}(Y = 1).
 		\end{align}
@@ -295,58 +396,3 @@
 
 	In the language of Definition~\ref{def:identification}: the causal estimand $\tau(M) = \mathbb{P}_M(Y = 1 \mid \doop(A = a))$ takes different values on two SCMs with the same observational distribution, so no statistical estimand $\psi$ can satisfy $\tau(M) = \psi(\mathbb{P}_M)$ for both. Identification requires restricting $\mathfrak{M}$, for instance to SCMs whose graph matches that of $M$, in which case the first formula of Proposition~\ref{thm:joint-not-causal} is the identifying functional.
 
-\subsection{Causal Bayesian Networks}
-
-	For $A \subseteq V$, write $\mathcal{V}_A \coloneqq \prod_{j \,:\, V_j \in A} \mathcal{V}_j$ for the set of joint values of the variables in $A$, and $a = (a_j)_{V_j \in A}$ for an element of $\mathcal{V}_A$. In particular, $\mathcal{V} = \mathcal{V}_V$.
-
-	\begin{definition}[Causal Bayesian Network]
-	  \label{def:cbn}
-	  Let $V = (V_1, \ldots, V_d)$ be discrete random variables, and let
-	  $\{\mathbb{P}_{A, a} : A \subseteq V,\ a \in \mathcal{V}_A\}$ be a family of distributions on
-	  $\mathcal{V}$ indexed by subsets $A$ and values $a$ of those subsets, with
-	  $\mathbb{P}_{\varnothing} = \mathbb{P}$. A DAG $\mathcal{G} = (V, E)$ is a
-	  \textbf{causal Bayesian network} for this family if for every $A \subseteq V$ and
-	  $a \in \mathcal{V}_A$:
-	  \begin{enumerate}
-	    \item $\mathbb{P}_{A, a}$ factorizes according to $\mathcal{G}$,
-	    \item $\mathbb{P}_{A, a}(V_j = a_j) = 1$ for every $V_j \in A$, and
-	    \item $\mathbb{P}_{A, a}(V_j = v_j \mid \mathrm{pa}_j = x) = \mathbb{P}(V_j = v_j \mid \mathrm{pa}_j = x)$
-	          for every $V_j \notin A$ and every $x$ consistent with $A = a$.
-	  \end{enumerate}
-	  The conditional distributions $\mathbb{P}(V_j \mid \mathrm{pa}_j)$ are called the
-	  \textbf{mechanisms} of the network, and condition~3 says they are the same in every member
-	  of the family.
-	\end{definition}
-
-	\begin{definition}[Interventional Distribution]
-	  \label{def:interventional-distribution}
-	  In a causal Bayesian network, $\mathbb{P}_{A, a}$ is called the \textbf{interventional
-	  distribution} under the \textbf{intervention} $\do(A = a)$, and we write
-	  $\mathbb{P}^{\do(A = a)} \coloneqq \mathbb{P}_{A, a}$, as well as
-	  \begin{equation}
-	    \mathbb{P}(Y \in B \mid \do(A = a)) \coloneqq \mathbb{P}^{\do(A = a)}(Y \in B),
-	    \qquad
-	    \mathbb{E}[Y \mid \do(A = a)] \coloneqq \mathbb{E}_{\mathbb{P}^{\do(A = a)}}[Y].
-	  \end{equation}
-	\end{definition}
-
-	\begin{definition}[do-Operator]
-	  \label{def:do-operator}
-	  Let $\mathcal{G} = (V, E)$ be a causal Bayesian network, $A \subseteq V$, and
-	  $a = (a_j)_{V_j \in A}$ with $a_j \in \mathcal{V}_j$. The \textbf{intervention}
-	  $\do(A = a)$ produces the \textbf{intervened network} $\mathcal{G}_{\do(A = a)}$, obtained
-	  from $\mathcal{G}$ by
-	  \begin{enumerate}
-	    \item deleting every edge into a vertex in $A$, and
-	    \item replacing the conditional distribution $\mathbb{P}(V_j \mid \mathrm{pa}_j)$ of each
-	          $V_j \in A$ with the point mass at $a_j$,
-	  \end{enumerate}
-	  leaving all other vertices, edges, and conditional distributions unchanged. The
-	  \textbf{interventional distribution} $\mathbb{P}^{\do(A = a)}$ is the joint distribution of
-	  $\mathcal{G}_{\do(A = a)}$, and for $Y \subseteq V$ we write
-	  \begin{equation}
-	    \mathbb{P}(Y \in B \mid \do(A = a)) \coloneqq \mathbb{P}^{\do(A = a)}(Y \in B),
-	    \qquad
-	    \mathbb{E}[Y \mid \do(A = a)] \coloneqq \mathbb{E}_{\mathbb{P}^{\do(A = a)}}[Y].
-	  \end{equation}
-	\end{definition}
