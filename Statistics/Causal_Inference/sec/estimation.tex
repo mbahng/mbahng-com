@@ -1,0 +1,197 @@
+\section{Estimation}
+
+	\begin{definition}[Estimator]
+		\label{def:estimator}
+		Let $\psi : \mathcal{P}_{\mathfrak{M}} \to \mathbb{R}$ be a statistical estimand. An \textbf{estimator} of $\psi$ is a sequence of statistics $\hat\psi_n : \mathcal{V}^n \to \mathbb{R}$, $n \geq 1$. It is \textbf{consistent} if
+		\begin{equation}
+			\hat\psi_n(V^{(1)}, \ldots, V^{(n)}) \xrightarrow{\ \mathbb{P}\ } \psi(\mathbb{P}) \qquad \text{whenever } V^{(1)}, V^{(2)}, \ldots \overset{\text{iid}}{\sim} \mathbb{P},
+		\end{equation}
+		for every $\mathbb{P} \in \mathcal{P}_{\mathfrak{M}}$. If $\psi$ identifies a causal estimand $\tau$, we also call $\hat\psi_n$ an estimator of $\tau$. The value $\hat\psi_n(v^{(1)}, \ldots, v^{(n)})$ on an observed sample is called an \textbf{estimate}.
+	\end{definition}
+
+	Throughout this section the observations are $V^{(i)} = (X^{(i)}, A^{(i)}, Y^{(i)})$ with binary treatment $A \in \{0,1\}$, and the target is the backdoor adjustment estimand
+	\begin{equation}
+		\label{eq:adjustment-estimand}
+		\psi(\mathbb{P}) \coloneqq \mathbb{E}_{\mathbb{P}}\big[\mathbb{E}_{\mathbb{P}}[Y \mid A = 1, X] - \mathbb{E}_{\mathbb{P}}[Y \mid A = 0, X]\big],
+	\end{equation}
+	which identifies the ATE under the assumptions of the identification theorem. Confounders $X$ affect both $A$ and $Y$, so there are two natural routes to estimating $\psi$: model the arrow $X \to Y$ (outcome modeling) or model the arrow $X \to A$ (propensity weighting).
+
+\subsection{Outcome Modeling}
+
+	\begin{definition}[Conditional Expected Outcome]
+		\label{def:outcome-regression}
+		The \textbf{conditional expected outcome} (or \textbf{outcome regression}) is
+		\begin{equation}
+			Q(a, x) \coloneqq \mathbb{E}_{\mathbb{P}}[Y \mid A = a, X = x], \qquad a \in \{0, 1\}.
+		\end{equation}
+		In this notation, the estimand \eqref{eq:adjustment-estimand} is simply $\psi(\mathbb{P}) = \mathbb{E}_{\mathbb{P}}\big[Q(1, X) - Q(0, X)\big]$.
+	\end{definition}
+
+	The function $Q$ depends on $\mathbb{P}$, but we suppress this in the notation. Its key property is that it is the population minimizer of the squared-error risk,
+	\begin{equation}
+		Q = \operatorname*{argmin}_{\tilde Q} \; \mathbb{E}_{\mathbb{P}}\Big[\big(Y - \tilde Q(A, X)\big)^2\Big],
+	\end{equation}
+	where the minimum is over all measurable functions with $\mathbb{E}_{\mathbb{P}}[\tilde Q(A,X)^2] < \infty$ (and is attained by $Q$ whenever $\mathbb{E}_{\mathbb{P}}[Y^2] < \infty$). For binary $Y$, $Q$ likewise minimizes the cross-entropy risk. Learning $Q$ is therefore an ordinary supervised learning problem, and any flexible regressor (random forests, gradient boosting, neural networks, \ldots) can be used.
+
+	\begin{definition}[Outcome Model Estimator / G-Computation]
+		\label{def:g-computation}
+		Let $\mathcal{F}$ be a class of functions $(a, x) \mapsto \tilde Q(a, x)$. The \textbf{outcome model} (or \textbf{g-computation}) estimator is computed in three steps:
+		\begin{enumerate}
+			\item \textit{Fit} $\hat Q$ by empirical risk minimization:
+			\begin{equation}
+				\hat Q \in \operatorname*{argmin}_{\tilde Q \in \mathcal{F}} \; \frac{1}{n} \sum_{i=1}^n \big(Y^{(i)} - \tilde Q(A^{(i)}, X^{(i)})\big)^2.
+			\end{equation}
+			\item \textit{Impute} both potential outcomes for every unit: compute $\hat Q(1, X^{(i)})$ and $\hat Q(0, X^{(i)})$ for $i = 1, \ldots, n$. If $A^{(i)} = 1$, then $\hat Q(0, X^{(i)})$ is a prediction of what unit $i$ would have experienced without treatment.
+			\item \textit{Average} over the empirical distribution of $X$:
+			\begin{equation}
+				\hat\psi_n^{Q} \coloneqq \frac{1}{n} \sum_{i=1}^n \Big(\hat Q\big(1, X^{(i)}\big) - \hat Q\big(0, X^{(i)}\big)\Big).
+			\end{equation}
+		\end{enumerate}
+		This is a plug-in estimator: $Q$ is replaced by $\hat Q$ and the marginal law $\mathbb{P}_X$ by the empirical distribution $\hat{\mathbb{P}}_X = \frac{1}{n}\sum_{i} \delta_{X^{(i)}}$.
+	\end{definition}
+
+	\begin{example}[Linear Regression]
+		Take $\mathcal{F}$ to be the linear models $\tilde Q(a, x) = \beta_0 + \beta_A a + \beta_X^\top x$, so that $\hat Q$ is the OLS fit. Then for every $i$,
+		\begin{equation}
+			\hat Q(1, X^{(i)}) - \hat Q(0, X^{(i)}) = \big(\hat\beta_0 + \hat\beta_A + \hat\beta_X^\top X^{(i)}\big) - \big(\hat\beta_0 + \hat\beta_X^\top X^{(i)}\big) = \hat\beta_A,
+		\end{equation}
+		and hence $\hat\psi_n^Q = \hat\beta_A$. The classical workflow ``fit OLS and report the treatment coefficient'' is thus the special case of g-computation with a linear outcome model. G-computation generalizes it by dropping the linearity assumption. Already with an interaction term, $\tilde Q(a, x) = \beta_0 + \beta_A a + \beta_X^\top x + \beta_{AX}^\top (a\, x)$, the coefficient $\hat\beta_A$ is no longer the estimate; instead $\hat\psi_n^Q = \hat\beta_A + \hat\beta_{AX}^\top \bar X$ with $\bar X = \frac1n \sum_i X^{(i)}$.
+	\end{example}
+
+	\begin{example}[Exact Matching]
+		Suppose $X$ takes finitely many values. For each $x$, let $\mathcal{A}_x \coloneqq \{i : A^{(i)} = 1, X^{(i)} = x\}$ and $\mathcal{C}_x \coloneqq \{j : A^{(j)} = 0, X^{(j)} = x\}$ be the treated and control units in stratum $x$, and $\hat{\mathbb{P}}(x) \coloneqq |\{i : X^{(i)} = x\}|/n$. The \textbf{exact matching estimator} compares treated and control units with the same covariate value:
+		\begin{equation}
+			\hat\psi_n^{\mathrm{match}} \coloneqq \sum_{x} \hat{\mathbb{P}}(x) \bigg( \frac{1}{|\mathcal{A}_x|} \sum_{i \in \mathcal{A}_x} Y^{(i)} - \frac{1}{|\mathcal{C}_x|} \sum_{j \in \mathcal{C}_x} Y^{(j)} \bigg).
+		\end{equation}
+		This is exactly $\hat\psi_n^Q$ with the stratum-mean model $\hat Q(1, x) = \frac{1}{|\mathcal{A}_x|} \sum_{i \in \mathcal{A}_x} Y^{(i)}$ and $\hat Q(0, x) = \frac{1}{|\mathcal{C}_x|} \sum_{j \in \mathcal{C}_x} Y^{(j)}$, since grouping the sum in step 3 by the value of $X^{(i)}$ gives the weights $\hat{\mathbb{P}}(x)$. It is well defined only if every observed stratum contains both treated and control units. Two lessons follow. First, matching is an \textit{estimation} strategy: it estimates $\psi$, and whether $\psi$ equals the ATE is a separate question of identification that matching does not address. Second, when $X$ is continuous or high-dimensional, most strata contain a single unit, exact matching breaks down, and smoother models for $\hat Q$ typically do much better.
+	\end{example}
+
+	\begin{theorem}[Consistency of G-Computation]
+		\label{thm:g-computation-consistency}
+		Suppose $\mathbb{E}_{\mathbb{P}}|Q(a, X)| < \infty$ for $a \in \{0,1\}$ and that $\hat Q$ is consistent in the empirical $L^2$ sense,
+		\begin{equation}
+			\| \hat Q(a, \cdot) - Q(a, \cdot) \|_n \coloneqq \bigg( \frac{1}{n} \sum_{i=1}^n \big(\hat Q(a, X^{(i)}) - Q(a, X^{(i)})\big)^2 \bigg)^{1/2} \xrightarrow{\ \mathbb{P}\ } 0, \qquad a \in \{0,1\}.
+		\end{equation}
+		Then $\hat\psi_n^Q \xrightarrow{\mathbb{P}} \psi(\mathbb{P})$.
+	\end{theorem}
+
+	\begin{proof}
+		Decompose
+		\begin{equation}
+			\label{eq:g-comp-decomposition}
+			\hat\psi_n^Q - \psi(\mathbb{P}) = \underbrace{\frac{1}{n} \sum_{i=1}^n \big(Q(1, X^{(i)}) - Q(0, X^{(i)})\big) - \psi(\mathbb{P})}_{\eqqcolon\, S_n} + \underbrace{\frac{1}{n} \sum_{i=1}^n \Big( (\hat Q - Q)(1, X^{(i)}) - (\hat Q - Q)(0, X^{(i)}) \Big)}_{\eqqcolon\, R_n}.
+		\end{equation}
+		The term $S_n$ is a centered average of iid integrable variables, so $S_n \to 0$ in probability by the weak law of large numbers. By the Cauchy--Schwarz inequality, $\big|\frac1n \sum_i z_i\big| \leq \big(\frac1n \sum_i z_i^2\big)^{1/2}$, so $|R_n| \leq \|\hat Q(1,\cdot) - Q(1,\cdot)\|_n + \|\hat Q(0,\cdot) - Q(0,\cdot)\|_n \to 0$ in probability.
+	\end{proof}
+
+	Outcome modeling has low variance, works with any supervised regressor, and adapts directly to heterogeneous effects, since $x \mapsto \hat Q(1, x) - \hat Q(0, x)$ is itself an estimate of the conditional average treatment effect. It has three main pitfalls.
+	\begin{enumerate}
+		\item \textit{Regularization bias.} Fitting a single regularized model $\hat Q(a, x)$ on all data (an \textbf{S-learner}) treats $a$ as one feature among many; when $x$ is high-dimensional, regularization can shrink its effect toward zero and bias $\hat\psi_n^Q$ toward no effect. A common fix is the \textbf{T-learner}, which fits separate models $\hat Q_1(x)$ on the treated and $\hat Q_0(x)$ on the controls. It cannot drop $A$, but each model sees only part of the sample.
+		\item \textit{Silent extrapolation.} Under poor overlap, $\hat Q(1, x)$ is still computed in regions of covariate space that contain no treated units. The output looks like any other prediction, so misspecification bias in those regions goes unnoticed.
+		\item \textit{Slow convergence for inference.} By \eqref{eq:g-comp-decomposition}, $\sqrt n\,\big(\hat\psi_n^Q - \psi(\mathbb{P})\big) = \sqrt n\, S_n + \sqrt n\, R_n$. The first term is asymptotically normal by the central limit theorem, but the second vanishes only if the error in $\hat Q$ is $o_{\mathbb{P}}(n^{-1/2})$; by the bound in the proof, a sufficient condition is $\sqrt n\, \|\hat Q(a, \cdot) - Q(a, \cdot)\|_n \to 0$. This is a parametric rate, which flexible nonparametric learners generally do not achieve. Without it, $\sqrt n\,(\hat\psi_n^Q - \psi(\mathbb{P}))$ need not converge to a centered normal, and standard confidence intervals are invalid.
+	\end{enumerate}
+
+\subsection{Propensity Weighting}
+
+	Outcome modeling adjusts for confounding through the arrow $X \to Y$. Alternatively, one can adjust through the arrow $X \to A$. Confounding causes a sampling bias between the treatment arms, $\mathbb{P}(X \mid A = 1) \neq \mathbb{P}(X \mid A = 0)$: the treated and the controls are drawn from different covariate distributions. If we reweight the observed units so that both arms have the same covariate distribution $\mathbb{P}_X$, a weighted difference in mean outcomes estimates $\psi$.
+
+	\begin{definition}[Propensity Score]
+		\label{def:propensity}
+		The \textbf{propensity score} is the probability of treatment given the confounders,
+		\begin{equation}
+			g(x) \coloneqq \mathbb{P}(A = 1 \mid X = x).
+		\end{equation}
+		We say \textbf{overlap} holds if $0 < g(x) < 1$ for $\mathbb{P}_X$-almost every $x$, and \textbf{strong overlap} holds if $\varepsilon \leq g(x) \leq 1 - \varepsilon$ for some $\varepsilon > 0$.
+	\end{definition}
+
+	\begin{theorem}[Inverse Probability Weighting Identity]
+		\label{thm:ipw-identity}
+		Suppose overlap holds and $\mathbb{E}_{\mathbb{P}}|Q(a, X)| < \infty$ for $a \in \{0,1\}$. Then
+		\begin{equation}
+			\label{eq:ipw-identity}
+			\psi(\mathbb{P}) = \mathbb{E}_{\mathbb{P}}\left[ \frac{A\,Y}{g(X)} - \frac{(1 - A)\,Y}{1 - g(X)} \right].
+		\end{equation}
+	\end{theorem}
+
+	\begin{proof}
+		Consider the treated term. Since $AY = Y$ when $A = 1$ and $AY = 0$ when $A = 0$, the law of total expectation gives
+		\begin{equation}
+			\mathbb{E}[AY \mid X] = \mathbb{E}[Y \mid A = 1, X]\, \mathbb{P}(A = 1 \mid X) + 0 = Q(1, X)\, g(X).
+		\end{equation}
+		Because $1/g(X)$ is a function of $X$, the tower property $\mathbb{E}[h(X) Z] = \mathbb{E}\big[h(X)\, \mathbb{E}[Z \mid X]\big]$ yields
+		\begin{equation}
+			\mathbb{E}\left[ \frac{AY}{g(X)} \right] = \mathbb{E}\left[ \frac{\mathbb{E}[AY \mid X]}{g(X)} \right] = \mathbb{E}\left[ \frac{Q(1, X)\, g(X)}{g(X)} \right] = \mathbb{E}\big[Q(1, X)\big].
+		\end{equation}
+		The same argument with $1 - A$ and $1 - g(X)$ shows $\mathbb{E}\big[(1 - A)Y / (1 - g(X))\big] = \mathbb{E}[Q(0, X)]$. Subtracting the two terms gives $\psi(\mathbb{P})$.
+	\end{proof}
+
+	Theorem~\ref{thm:ipw-identity} is a purely mathematical identity between two functionals of $\mathbb{P}$; it uses no causal assumptions and holds whether or not $\psi(\mathbb{P})$ equals the ATE. Overlap is needed only so that both sides are well defined. The same computation with $h(X)$ in place of $Y$ shows that, for any bounded $h$,
+	\begin{equation}
+		\label{eq:ipw-balance}
+		\mathbb{E}\left[ \frac{A}{g(X)}\, h(X) \right] = \mathbb{E}\big[h(X)\big] = \mathbb{E}\left[ \frac{1 - A}{1 - g(X)}\, h(X) \right].
+	\end{equation}
+	This is the precise sense in which the weights $A/g(X)$ and $(1 - A)/(1 - g(X))$ \textit{balance} the covariates: after weighting, each arm has covariate distribution $\mathbb{P}_X$.
+
+	\begin{example}[Balancing a Binary Confounder]
+		Let $X \in \{\text{young}, \text{old}\}$, and consider eight units, four of each age. Among the young, one is treated and three are controls; among the old, three are treated and one is a control. So $g(\text{young}) = 1/4$ and $g(\text{old}) = 3/4$, and the treated arm is mostly old while the control arm is mostly young. Weighting each treated unit by $1/g(X^{(i)})$ gives the single young treated unit weight $4$ and each old treated unit weight $4/3$, for a total of $4$ per age group. Symmetrically, weighting each control by $1/(1 - g(X^{(i)}))$ gives the old control weight $4$ and each young control weight $4/3$. Both weighted arms are now $50\%$ young and $50\%$ old, matching $\mathbb{P}_X$. Intuitively, a treated unit that was \textit{unlikely} to be treated is rare, and it stands in for the many similar units that were not treated, so it is upweighted.
+	\end{example}
+
+	\begin{definition}[IPTW Estimator]
+		\label{def:iptw-estimator}
+		Let $\mathcal{G}$ be a class of functions $\tilde g : \mathcal{X} \to [0, 1]$, and let $L(a, p)$ be a \textbf{proper scoring rule}, i.e.\ a loss whose conditional risk $p \mapsto \mathbb{E}[L(A, p) \mid X = x]$ is minimized at $p = g(x)$. Examples are the cross-entropy $L(a, p) = -a \log p - (1 - a)\log(1 - p)$ and the squared loss $L(a, p) = (a - p)^2$. The \textbf{inverse probability of treatment weighting} (IPTW) estimator is computed in three steps:
+		\begin{enumerate}
+			\item \textit{Fit} $\hat g$ by training a probabilistic classifier of $A$ on $X$:
+			\begin{equation}
+				\hat g \in \operatorname*{argmin}_{\tilde g \in \mathcal{G}} \; \frac{1}{n} \sum_{i=1}^n L\big(A^{(i)}, \tilde g(X^{(i)})\big).
+			\end{equation}
+			\item \textit{Predict} the propensities $\hat g(X^{(i)})$ for every unit $i = 1, \ldots, n$.
+			\item \textit{Plug in} to the sample analogue of \eqref{eq:ipw-identity}:
+			\begin{equation}
+				\hat\psi_n^{\mathrm{IPTW}} \coloneqq \frac{1}{n} \sum_{i=1}^n \bigg( \frac{A^{(i)} Y^{(i)}}{\hat g(X^{(i)})} - \frac{(1 - A^{(i)})\, Y^{(i)}}{1 - \hat g(X^{(i)})} \bigg).
+			\end{equation}
+		\end{enumerate}
+		When $g$ is known, as in a randomized experiment, we skip the first two steps and write $\tilde\psi_n^{\mathrm{IPTW}}$ for the \textbf{oracle} version with $\hat g = g$.
+	\end{definition}
+
+	\begin{theorem}[Oracle IPTW]
+		\label{thm:oracle-iptw}
+		Write $\varphi(V) \coloneqq \frac{AY}{g(X)} - \frac{(1 - A)Y}{1 - g(X)}$, and suppose overlap holds and $\mathbb{E}|\varphi(V)| < \infty$. Then $\tilde\psi_n^{\mathrm{IPTW}}$ is unbiased and consistent for $\psi(\mathbb{P})$. If moreover $\mathbb{E}[\varphi(V)^2] < \infty$, then
+		\begin{equation}
+			\sqrt n \big( \tilde\psi_n^{\mathrm{IPTW}} - \psi(\mathbb{P}) \big) \xrightarrow{\ d\ } \mathcal{N}\big(0, \operatorname{Var}\varphi(V)\big).
+		\end{equation}
+	\end{theorem}
+
+	\begin{proof}
+		$\tilde\psi_n^{\mathrm{IPTW}} = \frac1n \sum_i \varphi(V^{(i)})$ is an average of iid copies of $\varphi(V)$, whose mean is $\psi(\mathbb{P})$ by Theorem~\ref{thm:ipw-identity}. Unbiasedness follows by linearity of expectation, consistency by the weak law of large numbers, and asymptotic normality by the central limit theorem.
+	\end{proof}
+
+	With an estimated $\hat g$, consistency follows under strong overlap from consistency of $\hat g$, by an argument analogous to Theorem~\ref{thm:g-computation-consistency}. Propensity weighting never models the outcome, so it cannot extrapolate $Y$ into regions without data, and in a randomized experiment it requires no modeling at all. Although asymptotically valid, however, the IPTW estimator can behave wildly in finite samples, for two reasons.
+
+	\begin{enumerate}
+		\item \textit{Extreme weights.} If $\hat g(X^{(i)}) \approx 0$ for a treated unit, or $\hat g(X^{(i)}) \approx 1$ for a control unit, its weight $1/\hat g(X^{(i)})$ or $1/\big(1 - \hat g(X^{(i)})\big)$ blows up, and a few units can dominate the estimate. This happens both under genuinely poor overlap and when an overfit classifier, such as an uncalibrated tree ensemble or neural network, predicts probabilities near $0$ or $1$. The oracle variance shows the problem already at the population level: since $A^2 = A$ and $A(1 - A) = 0$,
+		\begin{equation}
+			\mathbb{E}[\varphi(V)^2] = \mathbb{E}\left[ \frac{\mathbb{E}[Y^2 \mid A = 1, X]}{g(X)} + \frac{\mathbb{E}[Y^2 \mid A = 0, X]}{1 - g(X)} \right],
+		\end{equation}
+		which blows up when $g(X)$ is close to $0$ or $1$ on a region of non-negligible probability, even if overlap holds in the strict sense of Definition~\ref{def:propensity}.
+		\item \textit{Lack of shift invariance.} By \eqref{eq:ipw-balance} with $h \equiv 1$, $\mathbb{E}[A/g(X)] = 1$, but in a finite sample $\frac1n \sum_{i} A^{(i)}/\hat g(X^{(i)}) \neq 1$ in general. Replacing every $Y^{(i)}$ by $Y^{(i)} + c$ therefore changes the estimate by
+		\begin{equation}
+			c \bigg( \frac{1}{n} \sum_{i=1}^n \frac{A^{(i)}}{\hat g(X^{(i)})} - \frac{1}{n} \sum_{i=1}^n \frac{1 - A^{(i)}}{1 - \hat g(X^{(i)})} \bigg),
+		\end{equation}
+		which is nonzero in general and grows with $c$. Shifting the outcome by a constant, say $c = 1000$, can thus change $\hat\psi_n^{\mathrm{IPTW}}$ dramatically, although it leaves $\psi(\mathbb{P})$ unchanged.
+	\end{enumerate}
+
+	\begin{definition}[H\'ajek Estimator]
+		\label{def:hajek}
+		The \textbf{self-normalized} (or \textbf{H\'ajek}) IPTW estimator divides by the sum of the weights in each arm, so that the weights within each arm sum to one:
+		\begin{equation}
+			\hat\psi_n^{\mathrm{h\text{-}IPTW}} \coloneqq \frac{\sum_{i=1}^n A^{(i)} Y^{(i)} / \hat g(X^{(i)})}{\sum_{i=1}^n A^{(i)} / \hat g(X^{(i)})} - \frac{\sum_{i=1}^n (1 - A^{(i)})\, Y^{(i)} / \big(1 - \hat g(X^{(i)})\big)}{\sum_{i=1}^n (1 - A^{(i)}) / \big(1 - \hat g(X^{(i)})\big)}.
+		\end{equation}
+	\end{definition}
+
+	Each term of $\hat\psi_n^{\mathrm{h\text{-}IPTW}}$ is a weighted mean of the outcomes in one arm, so the map $Y^{(i)} \mapsto Y^{(i)} + c$ adds $c$ to both terms and leaves the estimate unchanged; shift invariance is restored. Self-normalization also bounds each term by the range of the observed outcomes and typically lowers the variance substantially. In practice, further safeguards are to calibrate or regularize $\hat g$, to inspect a histogram of the (cross-fitted) propensities $\hat g(X^{(i)})$ in each arm, and to clip $\hat g$ to $[\varepsilon, 1 - \varepsilon]$ or trim units with extreme propensities. Clipping introduces bias, and trimming changes the estimand to the effect on the retained population. As with outcome modeling, $\sqrt n$-inference with an estimated $\hat g$ requires its error to vanish faster than $n^{-1/2}$.
+
+	Finally, the identity \eqref{eq:ipw-identity} depends on $X$ only through the scalar $g(X)$, which suggests adjusting for $g(X)$ instead of the full vector $X$. Indeed, since $g(X)$ is a function of $X$, the tower property gives $\mathbb{P}\big(A = 1 \mid g(X)\big) = \mathbb{E}\big[g(X) \mid g(X)\big] = g(X)$. Applying Theorem~\ref{thm:ipw-identity} with the covariate $g(X)$ in place of $X$ therefore gives
+	\begin{equation}
+		\psi(\mathbb{P}) = \mathbb{E}\Big[\mathbb{E}\big[Y \mid A = 1, g(X)\big] - \mathbb{E}\big[Y \mid A = 0, g(X)\big]\Big].
+	\end{equation}
+	More generally, the same holds for any \textbf{balancing score} $b(X)$, meaning $A \perp\!\!\!\perp X \mid b(X)$, because then $g(X) = \mathbb{P}\big(A = 1 \mid X, b(X)\big) = \mathbb{P}\big(A = 1 \mid b(X)\big)$. This justifies \textbf{propensity score matching}: matching or stratifying on the one-dimensional score $g(X)$, or in practice on $\hat g(X)$, targets the same estimand as matching on $X$. Outcome modeling and propensity weighting use the two arrows into $A$ and $Y$ separately, and combining $\hat Q$ and $\hat g$ in a single estimator, as augmented inverse probability weighting does, removes the rate obstacle that both face.
