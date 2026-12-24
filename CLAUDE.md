@@ -25,6 +25,14 @@ My personal Wikipedia: every subject I've learned, written at the highest rigor 
   - `audit-notes`: check the math of a section rigorously; reports only.
 - Finding results across notes from any repo is the global `search-notes` skill; explaining is `explain`.
 
+## Pulling and pushing
+
+GitHub Actions commit to `origin/master` on their own: `update_daily_problems.yml` (daily problems and the LeetCode cache, daily) and `update_page_counts.yml` (PDF page counts), touching only `assets/json/`. So local `master` is usually behind origin.
+
+- **Always `git pull --rebase` before pushing**, then `git push`. A plain push will be rejected, and a merge would clutter the history with bot merges.
+- The bot commits don't touch the notes, so the rebase is normally clean. If it conflicts, it's almost always in `assets/json/`: take origin's version, which during a rebase is `git checkout --ours <file>` (in a rebase, "ours" is the branch being rebased onto and "theirs" is the local commit being replayed), then `git add` and `git rebase --continue`. Never hand-merge generated JSON, and stop to ask if a conflict is anywhere else.
+- Don't edit `assets/json/page_counts.json` or `assets/json/leetcode_problems.json` by hand; the workflows regenerate them.
+
 ## Traps
 
 - **Cross-note links break until the linked note is built.** `.aux` files are gitignored, so after a pull or on a fresh clone every `\hyperref` into another note shows as undefined until that note builds. That's expected, not a broken label.
