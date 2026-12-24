@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
 """Lint and fix labels, references, quotes, proof arrows, operator macros and indentation in the LaTeX notes.
 
   clean_notes.py check PATH [--kind KIND] [--limit N] [--json]
@@ -703,11 +707,14 @@ def main():
     elif c == 'names':
       p.add_argument('--out', required=True)
     else:
-      p.add_argument('--names')
-      p.add_argument('--apply', action='store_true')
+      p.add_argument('--names', help='JSON from the names command, with the titles you chose for untitled boxes and figures')
+      p.add_argument('--apply', action='store_true', help='write the changes (default: dry run that only logs them)')
   a = ap.parse_args()
   start = a.path if os.path.isdir(a.path) else os.path.dirname(os.path.abspath(a.path))
-  root = subprocess.check_output(['git', '-C', start, 'rev-parse', '--show-toplevel'], text=True).strip()
+  try:
+    root = subprocess.check_output(['git', '-C', start, 'rev-parse', '--show-toplevel'], text=True, stderr=subprocess.DEVNULL).strip()
+  except subprocess.CalledProcessError:
+    sys.exit(f'Error: {a.path} is not inside a git repository. Pass a note, subject folder or .tex file under ~/mbahng-com.')
   repo = Repo(root)
   picked = in_scope(repo, a.path)
 

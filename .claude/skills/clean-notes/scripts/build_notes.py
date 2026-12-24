@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
 """Build notes in place so that the user's own continuous build (VimTeX, <space>s) has nothing left to do.
 
   build_notes.py NOTE [NOTE ...]   build these notes and every note they link to that is out of date
@@ -42,15 +46,19 @@ def build(note, force=False):
 
 def main():
   p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-  p.add_argument('notes', nargs='*')
-  p.add_argument('--all', action='store_true')
-  p.add_argument('--jobs', type=int, default=5)
+  p.add_argument('notes', nargs='*', help='note folders (containing paper.tex), absolute or relative to the current directory or to the notes repo root')
+  p.add_argument('--all', action='store_true', help='bring every note in the repo up to date')
+  p.add_argument('--jobs', type=int, default=5, help='parallel latexmk runs (default 5)')
   a = p.parse_args()
-  root = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip())
-  todo = {Path(n).resolve() for n in a.notes}
-  for n in todo:
-    if not (n / 'paper.tex').exists():
-      sys.exit(f'{n} has no paper.tex')
+  # The notes repo is the one this script lives in, wherever it's run from.
+  root = Path(subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parent), 'rev-parse', '--show-toplevel'], text=True).strip())
+  todo = set()
+  for n in a.notes:
+    cand = Path(n).expanduser()
+    note = cand.resolve() if (cand / 'paper.tex').exists() else (root / n).resolve()
+    if not (note / 'paper.tex').exists():
+      sys.exit(f'Error: {n} has no paper.tex (looked in {cand.resolve()} and {root / n}). Pass a note folder such as Math/Measure_Theory.')
+    todo.add(note)
   todo |= {d for n in todo for d in links(n) if stale(d)}
   if a.all:
     todo |= {t.parent for t in root.glob('*/*/paper.tex') if not t.parent.name.startswith('.')}
