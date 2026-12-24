@@ -51,9 +51,9 @@ The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notati
 
 Read the target before describing it, and make the sentence work when printed without links.
 
-- `by Theorem \ref{thm:ac-bv}` → `since \hyperref[thm:ac-bv]{absolutely continuous functions have bounded variation}`
-- `by \hyperref[thm:egorov-lemma]{the lemma}` → `by \hyperref[thm:egorov-lemma]{the lemma for Egorov's theorem}`
-- `This result gives` → `\hyperref[thm:tonellis-theorem]{Tonelli's theorem} gives`
+- `by Theorem \ref{thm:<label>}` → `since \hyperref[thm:<label>]{absolutely continuous functions have bounded variation}`
+- `by \hyperref[thm:<label>]{the lemma}` → `by \hyperref[thm:<label>]{the lemma for Egorov's theorem}`
+- `This result gives` → `\hyperref[thm:<label>]{Tonelli's theorem} gives`
 - `combining (1) and (2)` → `combining the upper bound with the lower bound`
 
 Use the theorem's usual name if it has one, otherwise its claim in a few words. Keep it lowercase mid-sentence unless it is a proper name. If the target doesn't support the sentence that cites it, don't smooth it over: leave it and report it.
