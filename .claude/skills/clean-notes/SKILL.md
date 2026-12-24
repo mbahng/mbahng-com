@@ -1,7 +1,7 @@
 ---
 name: clean-notes
 description: >-
-  Clean up labels, links and indentation in the LaTeX notes at ~/mbahng-com. Labels every definition/theorem/example/figure box, makes labels kebab-case, repairs broken \hyperref links, replaces \ref, \eqref, hardcoded numbers and vague phrases like "this result" with descriptive \hyperref text, converts straight quotes, standardizes proof-direction arrows and operator macros (\Var), removes mixed tabs and spaces, and reports unfinished proofs and math mistakes. Use when the user asks to clean up, lint, tidy or standardize his notes, fix broken links/references/labels, or invokes /clean-notes. Not for writing proofs or rewriting the math.
+  Clean up labels, links and indentation in the LaTeX notes at ~/mbahng-com. Labels every definition/theorem/example/figure box, makes labels kebab-case, repairs broken \hyperref links, replaces \ref, \eqref, hardcoded numbers and vague phrases like "this result" with descriptive \hyperref text, converts straight quotes, standardizes proof-direction arrows and operator macros (\Var), removes mixed tabs and spaces, and reports unfinished proofs and math mistakes. Use when the user asks to clean up, lint, tidy or standardize his notes, fix broken links/references/labels, asks why links or references show as ?? in a note's PDF or as undefined in paper.log (even if he just says "fix the ??"), or invokes /clean-notes. Not for writing proofs or rewriting the math.
 ---
 
 # Clean notes
@@ -57,6 +57,17 @@ Read the target before describing it, and make the sentence work when printed wi
 - `combining (1) and (2)` → `combining the upper bound with the lower bound`
 
 Use the theorem's usual name if it has one, otherwise its claim in a few words. Keep it lowercase mid-sentence unless it is a proper name. If the target doesn't support the sentence that cites it, don't smooth it over: leave it and report it.
+
+## Links showing as ?? in a PDF
+
+`check` reads the source, so it only sees labels that don't exist. A `??` (or `Reference ... undefined` in `paper.log`) has one of these causes; work through them in order:
+
+1. **List the undefined references** from the note's `paper.log`: `Reference `<prefix>-<label>' on page N undefined`. Log lines wrap at 79 characters, so join them before searching. If the user is compiling the note, his `-pvc` keeps this log current; don't rebuild it to get one.
+2. **Missing or renamed label.** Run `check NOTE --kind broken-ref` (and `--kind missing-external`). Every undefined reference it lists is a real broken link: fix it per the `broken-ref` row above.
+3. **Stale linked note.** If the label exists in the linked note's source, that note's `.aux` is missing or older than its `.tex` (after a pull, a fresh clone, or a relabel in that note; see `~/mbahng-com/CLAUDE.md` §Traps). Build the linked note: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py <Subject>/<LinkedNote>`. latexmk tracks linked `.aux` files, so the user's `-pvc` on the citing note reruns by itself when the linked `.aux` changes; if nobody is compiling the citing note, build it too.
+4. **Label outside the build.** If the linked note is up to date and the label still doesn't resolve, the label sits in a file that isn't `\include`d (the `not-included` finding) or in a part of the note that failed to compile (`build_notes.py` prints a nonzero exit). Report it; don't move the user's files.
+
+Report which references fell under which cause and what you built.
 
 ## Math mistakes
 
