@@ -68,6 +68,7 @@
     \DeclareMathOperator{\Var}{Var}
     \DeclareMathOperator{\Corr}{Corr}
     \DeclareMathOperator{\pos}{pos}
+    \renewcommand{\P}{\mathbb{P}} % probability measure; replaces the paragraph sign
     \DeclareMathOperator*{\argmin}{\arg\!\min}
     \DeclareMathOperator*{\argmax}{\arg\!\max}
     \newcommand{\ket}[1]{\ensuremath{\left|#1\right\rangle}}
@@ -1088,11 +1089,11 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
     It turned out that a log-bilinear model fits this well, by setting 
     \begin{equation}
-      w_i \cdot w_j = \log \mathbb{P}(i \mid j)
+      w_i \cdot w_j = \log \P(i \mid j)
     \end{equation}
     with vector differences 
     \begin{equation}
-      w_x \cdot (w_a - w_b) = \log \frac{\mathbb{P}(x \mid a)}{\mathbb{P}(x \mid b)}
+      w_x \cdot (w_a - w_b) = \log \frac{\P(x \mid a)}{\P(x \mid b)}
     \end{equation}
     The GloVe model wanted to unify the co-occurence model and the neural model, and so we wanted the dot product of two words $i$ and $j$ $w_i \mid w_j$ to be similar to the log of the co-occurence $\log{X_{ij}}$ (plus some bias), where $X$ is the matrix. Therefore, the entire loss function would be 
     \begin{equation}
@@ -1150,14 +1151,14 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
   Unlike classification problems, \textbf{language modeling} refers to the task of predicting upcoming words from prior word context. That is, given a string of words $w_1, \ldots, w_{t-1}$, we want to provide a conditional probability distribution of 
   \begin{equation}
-    \mathbb{P}(w_t \mid w_{t-1}, \ldots, w_1 )
+    \P(w_t \mid w_{t-1}, \ldots, w_1 )
   \end{equation}
 
   \subsection{N Gram Model}
 
     An N-gram model basically models this as a giant \hyperref[sp-def:markov-chain]{Markov chain}, which approximates the probability distribution of the next word as dependent on only the last $t-1$ words.
     \begin{equation}
-      \mathbb{P}(w_t \mid w_{t-1}, \ldots, w_{1}) \approx \mathbb{P}( w_t \mid w_{t-1}, \ldots, w_{t - N + 1}) = \frac{\mathbb{P}(w_t, w_{t-1}, \ldots, w_{t-N+1})}{\mathbb{P}(w_{t-1}, \ldots, w_{t-N+1})}
+      \P(w_t \mid w_{t-1}, \ldots, w_{1}) \approx \P( w_t \mid w_{t-1}, \ldots, w_{t - N + 1}) = \frac{\P(w_t, w_{t-1}, \ldots, w_{t-N+1})}{\P(w_{t-1}, \ldots, w_{t-N+1})}
     \end{equation}
     In order to calculate this probability, we literally just count them in some large corpus of text. 
     In order to construct such as model there are two functions that will be helpful: NLTK's $\texttt{word\_tokenize}$ and $\texttt{ngrams}$ methods. 
@@ -1267,15 +1268,15 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
     However, we end with some problems of this model. Remember that we must compute 
     \begin{equation}
-      \mathbb{P}(w_t \mid w_{t-1}, \ldots, w_{1}) \approx \mathbb{P}( w_t \mid w_{t-1}, \ldots, w_{t - N + 1}) = \frac{\mathbb{P}(w_t, w_{t-1}, \ldots, w_{t-N+1})}{\mathbb{P}(w_{t-1}, \ldots, w_{t-N+1})}
+      \P(w_t \mid w_{t-1}, \ldots, w_{1}) \approx \P( w_t \mid w_{t-1}, \ldots, w_{t - N + 1}) = \frac{\P(w_t, w_{t-1}, \ldots, w_{t-N+1})}{\P(w_{t-1}, \ldots, w_{t-N+1})}
     \end{equation}
     at every time step.
     \begin{enumerate}
-        \item One sparsity problem is that we will compute $\mathbb{P}(w_t, w_{t-1}, \ldots, w_{t-N+1}) = 0$ since $w_t$ never followed after the phrase $w_{t-N+1}, \ldots, w_{t-1}$, which may be inaccurate if $w$ is indeed used often outside the context. This can be fixed by \textbf{smoothing}, i.e. adding a small $\delta$ to the count for every $w \in \mathcal{V}$. 
+        \item One sparsity problem is that we will compute $\P(w_t, w_{t-1}, \ldots, w_{t-N+1}) = 0$ since $w_t$ never followed after the phrase $w_{t-N+1}, \ldots, w_{t-1}$, which may be inaccurate if $w$ is indeed used often outside the context. This can be fixed by \textbf{smoothing}, i.e. adding a small $\delta$ to the count for every $w \in \mathcal{V}$. 
         
         \item If the denominator itself doesn't occur at all in the text, then its probability will be $0$! Therefore, we can't calculate the probability for \textit{any} $w_t$! What we can do is just condition on a shorter phrase with the following approximate, which is called \textbf{backoff}. 
         \begin{equation}
-          \mathbb{P}( w_t \mid \underbrace{w_{t - N + 1}, \ldots, w_{t-1}}_{N-1 \text{ words}}) \approx \mathbb{P}( w_t \mid \underbrace{w_{t - N + 2}, \ldots, w_{t-1}}_{N-2 \text{ words}})
+          \P( w_t \mid \underbrace{w_{t - N + 1}, \ldots, w_{t-1}}_{N-1 \text{ words}}) \approx \P( w_t \mid \underbrace{w_{t - N + 2}, \ldots, w_{t-1}}_{N-2 \text{ words}})
         \end{equation}
 
         \item It may require a lot of memory to store these giant dictionaries containing millions or billions of elements. This is not scalable. 
@@ -1289,7 +1290,7 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
     A neural language model is similar to an n-gram as it takes as input at time $t$ a representation of some number of previous words $(w_{t-1}, w_{t-2}, \ldots$) and outputs a probability distribution of $w_t$ over some possible set of words. We also estimate based on a constant number of $N$ previous words: 
     \begin{equation}
-      \mathbb{P}(w_t \mid w_1, \ldots, w_{t-1}) \approx \mathbb{P}( w_t \mid w_{t - N + 1}, \ldots, w_{t-1})
+      \P(w_t \mid w_1, \ldots, w_{t-1}) \approx \P( w_t \mid w_{t - N + 1}, \ldots, w_{t-1})
     \end{equation}
     If you are familiar with neural nets, then with word embeddings, you should have a good idea of how this can be implemented. Another advantage of using embeddings is that neural nets can generalize better to unseen data. For example, if we have never seen the word ``dog" but have seen ``cat," we can use the fact that the two words have similar embeddings to predict the next words after ``dog," whereas in a vanilla n-gram model we don't know. 
 
@@ -1340,19 +1341,19 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
       The standard evaluation metric for language models is \textbf{perplexity}, which has a very nice intuitive definition behind it. Assume that a stream of words $\mathbf{x}_1, \ldots, \mathbf{x}_T$ is generated by the model. We can calculate the probability of this sentence being generated by taking the product of conditional probabilities 
       \begin{equation}
-        \prod_{t=1}^T \mathbb{P}_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1)
+        \prod_{t=1}^T \P_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1)
       \end{equation}
       This measure would mean that longer sentences would have less probability assigned to them just because they are shorter, so we must take the geometric mean of this. 
       \begin{equation}
-        \bigg( \prod_{t=1}^T \mathbb{P}_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1) \bigg)^{1/T}
+        \bigg( \prod_{t=1}^T \P_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1) \bigg)^{1/T}
       \end{equation}
       If this number is high, then this means that the probability of this sentence being generated is also high and therefore this language model is good. If we consider all the conditional distributions to be very sharply peaked around one word, then there is not much variability on how the sentence is generated. However, if all the conditional distributions are generally uniform, then there is a lot of variability in the sentence generation. In fact, this is closely related to the concept of entropy. In fact, a uniform conditional probability distribution for all possible cases would correspond to both maximum entropy and minimum probability since (if $V$ is the size of the vocabulary)
       \begin{equation}
-        \bigg( \prod_{t=1}^T \mathbb{P}_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1) \bigg)^{1/T} = \bigg( \prod_{t=1}^T \frac{1}{V} \bigg)^{1/T} = \frac{1}{V}
+        \bigg( \prod_{t=1}^T \P_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1) \bigg)^{1/T} = \bigg( \prod_{t=1}^T \frac{1}{V} \bigg)^{1/T} = \frac{1}{V}
       \end{equation}
       Finally, perplexity itself is just defined as the inverse of this probability, so lower perplexity is better. 
       \begin{equation}
-        \prod_{t=1}^T \bigg( \frac{1}{\mathbb{P}_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1)} \bigg)^{1/T}
+        \prod_{t=1}^T \bigg( \frac{1}{\P_{\mathrm{LM}} (\mathbf{x}_{t+1} \mid \mathbf{x}_t, \ldots, \mathbf{x}_1)} \bigg)^{1/T}
       \end{equation}
       It can also be seen as equivalent to the cross-entropy loss. Of course, perplexity is a stochastic variable, but on average, the worst possible perplexity is $V$ itself, which may be very high if the corpus is large. Some common perplexities are shown below, with later rows representing increasingly complex RNNS. 
       \begin{center}
@@ -1393,13 +1394,13 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
     Machine translation first started in the 1950s when, following the computer's extreme success in many problems, the U.S. decided to use them for translating Russian to English. This was a much harder problem to solve, but in the 1990s to 2010s, this idea was reborn again in the form of \textbf{statistical machine translation (SMT)}. The idea was to learn a probabilistic model from the data. That is, given a French sentence $x$, we want to find the best English sentence $y$, which we can use \hyperref[prob-thm:bayes-rule]{Bayes rule} to break this down into two components to be learned separately.  
     \begin{equation}
-      \arg \max_{y} \mathbb{P}(y \mid x) = \arg \max_y \mathbb{P}(x \mid y) \mathbb{P}(y)
+      \arg \max_{y} \P(y \mid x) = \arg \max_y \P(x \mid y) \P(y)
     \end{equation}
     \begin{enumerate}
-        \item The left hand distribution $\mathbf{P}(x \mid y)$ models how words and phrases should be translated (\textit{fidelity}), which are learned from parallel data (data of paired English/French sentences). 
-        \item The right distribution $\mathbf{P}(y)$ models how to write good English (\textit{fluency}), which is learnt from monolingual data. 
+        \item The left hand distribution $\P(x \mid y)$ models how words and phrases should be translated (\textit{fidelity}), which are learned from parallel data (data of paired English/French sentences). 
+        \item The right distribution $\P(y)$ models how to write good English (\textit{fluency}), which is learnt from monolingual data. 
     \end{enumerate}
-    This obviously requires a lot of parallel data, which can be found in international conferences and such. To go into the details, we want to learn the translation model $\mathbb{P}(x \mid y)$ from the parallel corpus by introducing a latent variable $a$ into the model $\mathbf{P}(x, a \mid y)$, where $a$ is called the \textbf{alignment}. This represents the word-level correspondence between source sentence $x$ and target sentence $y$. 
+    This obviously requires a lot of parallel data, which can be found in international conferences and such. To go into the details, we want to learn the translation model $\P(x \mid y)$ from the parallel corpus by introducing a latent variable $a$ into the model $\P(x, a \mid y)$, where $a$ is called the \textbf{alignment}. This represents the word-level correspondence between source sentence $x$ and target sentence $y$. 
 
     \begin{center}
       \includegraphics[scale=0.3]{img/alignment.png}
@@ -1411,16 +1412,16 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
 
   \subsection{Neural Machine Translation}
 
-    Post-2010, \textbf{neural machine translation (NMT)} models, which performs machine translation with a single end-to-end neural network, have become SOTA. We can use a \textbf{sequence-to-sequence} (\textbf{seq2seq}) encoder-decoder model with some pretrained word embeddings to learn the translation. This seq2seq is an example of a conditional language model, since it is predicting the next word of the target sentence $y$ by conditioning on the source sentence $x$. It directly calculates $\mathbb{P}(y \mid x)$ by expanding it as 
+    Post-2010, \textbf{neural machine translation (NMT)} models, which performs machine translation with a single end-to-end neural network, have become SOTA. We can use a \textbf{sequence-to-sequence} (\textbf{seq2seq}) encoder-decoder model with some pretrained word embeddings to learn the translation. This seq2seq is an example of a conditional language model, since it is predicting the next word of the target sentence $y$ by conditioning on the source sentence $x$. It directly calculates $\P(y \mid x)$ by expanding it as 
     \begin{equation}
-      \mathbb{P}(y \mid x) = \mathbb{P}(y_1 \mid x) \, \mathbb{P}(y_2 \mid y_1, x) \, \ldots \mathbb{P}(y_T \mid y_1, \ldots, y_{T-1}, x)
+      \P(y \mid x) = \P(y_1 \mid x) \, \P(y_2 \mid y_1, x) \, \ldots \P(y_T \mid y_1, \ldots, y_{T-1}, x)
     \end{equation}
 
   \subsection{Decoding Schemes}
 
     Note that every sequential output of the decoder takes the output of the final layer hidden cell, multiplies it by some matrix, and finally invokes some activation function on it. Consider a classification problem where we have $V$ classes, with a linear map mapping to $\mathbb{R}^{V}$, followed by a softmax activation. It seems most natural to choose the class that has the maximum probability from the softmax, but this greedy algorithmic approach may not be ideal since we may be giving up long term benefits for short term ones. What we really want to do find the sequence $y$ that maximizes 
     \begin{equation}
-      \mathbb{P}(y \mid x) = \prod_{t=1}^T \mathbb{P}( y_t \mid y_{1}, \ldots, y_{t-1}, x)
+      \P(y \mid x) = \prod_{t=1}^T \P( y_t \mid y_{1}, \ldots, y_{t-1}, x)
     \end{equation}
     Clearly, computing the \hyperref[prob-def:joint-probability-law]{joint probability} distribution over all sequences is too expensive, so we can do \textbf{beam search decoding}. The main idea is that on each step of the decoder, we keep track of the $k$ (in practice around 5 to 10) most probable partial outputs. For example in the case of machine translation, given a beam size of $k = 2$, we can keep track of the (log) probabilities of the sequences and only keep track of the top $2$. 
     \begin{enumerate}
@@ -1446,7 +1447,7 @@ Obviously these are not simply just the ``ChatGPT"-like tasks that we are famili
     \end{enumerate}
     One more condition to mention is when to stop generating words. In greedy decoding, we usually decode until the model produces an END token. In beam search decoding, different hypotheses may produce END tokens on different timestamps, and so every time we have a complete hypothesis, we can place it aside and continue exploring other hypotheses via beam search. We can continue beam searching until we reach some predetermined cutoff timestep $T$ or we have at least $n$ completed hypotheses (where $n$ is also some predetermined cutoff). We have a slight problem that longer hypotheses will have lower log probabilities, so we can choose the best output sequence by taking the average log probabilities (which corresponds to the geometric mean of the probabilities). 
     \begin{equation}
-      \mathrm{score}(y_{t+1}, \ldots, y_T) = \frac{1}{T-t} \log \mathbb{P}_{LM} (y_1, \ldots, y_t \mid x) = \frac{1}{T-t} \sum_{k=t+1}^T \log \mathbb{P}_{LM} ( y_k \mid y_{t+1}, \ldots, y_{k-1}, x)
+      \mathrm{score}(y_{t+1}, \ldots, y_T) = \frac{1}{T-t} \log \P_{LM} (y_1, \ldots, y_t \mid x) = \frac{1}{T-t} \sum_{k=t+1}^T \log \P_{LM} ( y_k \mid y_{t+1}, \ldots, y_{k-1}, x)
     \end{equation}
 
   \subsection{Attention}
