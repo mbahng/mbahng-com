@@ -22,7 +22,7 @@ My personal Wikipedia: every subject I've learned, written at the highest rigor 
 - **Skills in this repo** (`.claude/skills/`):
   - `write-notes`: draft new sections, definitions, theorems, proofs.
   - `clean-notes`: labels, links, indentation, standard spellings; reports math mistakes.
-  - `audit-notes`: check the math of a section rigorously; reports only.
+  - `audit-notes`: review a note or section: survey a whole note (how finished each part is, misplaced or duplicated material, missing prerequisites) and check the math rigorously; reports only. Use it for any "go over / review / what state is this in" request.
 - Finding results across notes from any repo is the global `search-notes` skill; explaining is `explain`.
 
 ## Pulling and pushing
