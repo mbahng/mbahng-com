@@ -465,10 +465,53 @@ def suggestions(repo, note, ref):
   return list(dict.fromkeys(exact)), [x[1:] for x in sorted(near, reverse=True)[:3]]
 
 
+DAG_FILE = os.path.expanduser('~/.claude/skills/_shared/notes-dag.md')
+
+
+def load_dag(path=DAG_FILE):
+  """{'Subject/Note': set of ancestors} from the `- Subject/Note: parents` lines of notes-dag.md. A parent `*` means every note may be cited from it and may cite it; `Subject/*` means every listed note of that subject. {} if the file is missing."""
+  try:
+    text = open(path).read()
+  except OSError:
+    print(f'warning: {path} not found; skipping forward-link checks', file=sys.stderr)
+    return {}
+  block = text.split('<!-- dag:start -->')[-1].split('<!-- dag:end -->')[0]
+  raw = {m[1]: [x.strip() for x in m[2].split(',') if x.strip()] for m in re.finditer(r'^- ([A-Za-z_]+/[A-Za-z_]+):(.*)$', block, re.M)}
+  def expand(x):
+    if x.endswith('/*'):
+      return {n for n in raw if n.startswith(x[:-1])}
+    return {x}
+  parents = {n: set().union(*map(expand, ps)) if ps else set() for n, ps in raw.items()}
+  anc = {}
+  for n in parents:
+    seen, todo = set(), [x for x in parents[n] if x != '*']
+    while todo:
+      x = todo.pop()
+      if x not in seen and x in parents:
+        seen.add(x)
+        todo.extend(y for y in parents[x] if y != '*')
+    anc[n] = seen | parents[n]
+  return anc
+
+
+def forward(dag, src, dst):
+  """True if note `src` citing note `dst` goes against notes-dag.md. Notes the file doesn't list are unconstrained."""
+  def name(main):
+    parts = main.replace(os.sep, '/').split('/')
+    return '/'.join(parts[:2]) if len(parts) > 2 else None
+  a, b = name(src), name(dst)
+  if a is None or b is None or a == b or a not in dag or b not in dag:
+    return False
+  if '*' in dag[a] or '*' in dag[b]:
+    return False
+  return b not in dag[a]
+
+
 def lint(repo, picked):
   out, no_macro = [], collections.defaultdict(list)
   def add(kind, n, f, pos, msg):
     out.append(dict(kind=kind, file=n, line=f.line(pos) if pos is not None else 0, message=msg))
+  dag = load_dag()
   titles = {}
   for main, note in repo.notes.items():
     for n in note.included:
@@ -523,6 +566,8 @@ def lint(repo, picked):
         if ref == 'LastPage' or '#' in ref:
           continue
         hit = repo.resolve(note, ref)
+        if hit and n in note.included and forward(dag, main, hit[0]):
+          add('forward-link', n, f, m.start(), f'{ref} points into {hit[0]}, which is not an ancestor of this note in notes-dag.md | ' + excerpt(f, m.start()))
         if not hit and n in note.included:
           exact, near = suggestions(repo, note, ref)
           def show(c):

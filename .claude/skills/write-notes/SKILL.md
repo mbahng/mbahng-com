@@ -14,18 +14,22 @@ All shared with the other notes skills; read them before writing:
 - **Style:** [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §1–5 and §8 (shape, motivation, definitions, proofs, examples, voice); §6 for the field.
 - **Notation:** [notation.md](~/.claude/skills/_shared/notes-style/notation.md) §0–1 plus the topic's section.
 - **LaTeX source conventions:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md). New text must already pass every item.
+- **Note dependencies:** [notes-dag.md](~/.claude/skills/_shared/notes-dag.md). It decides which notes the new text may link to and which note new material belongs in; read it every time.
 
 ## 1. Locate and read
 
 - **Find the target.** Each note is `<Subject>/<Note>/paper.tex` with sections in `sec/*.tex` pulled in by `\include`. If the user doesn't say where the material goes, pick the section where it fits logically and say where you put it.
 - **Read the surrounding section**, not just the insertion point: what has been defined so far, the running setting (spaces, hypotheses), the naming of objects, and how the section is paced.
+- **Place the note in the DAG.** Look up the target note in [notes-dag.md](~/.claude/skills/_shared/notes-dag.md) and write down its ancestors: those notes, plus the material before the insertion point in this note, are everything the new text may use and link. If the material needs something that lives only in a later or non-ancestor note, it belongs in a different note, needs that prerequisite stated here, or needs a dependency the DAG doesn't have yet (propose it to the user as notes-dag.md says: the edge and the reason); say so before writing, and if the user didn't name the place, pick the earliest note whose ancestors cover every prerequisite.
 - **Read the note's preamble** (`paper.tex`) for its environments, macros, `\DeclareMathOperator`s, and `\externaldocument[prefix-]{…}` lines (notation.md §10, items 12–13).
 - **Calibrate to the user's level** in this subject (the "What I know" table in `~/dotfiles/claude/ME.md`): notes for subjects he's relearning at level 3 are dense and rigorous; don't pad them with basics.
 - **Check for uncommitted changes** in the files you'll touch (`git -C ~/mbahng-com status --short <file>`). If there are any, tell the user before writing, since the edits would mix.
 
 ## 2. Link instead of redefining
 
-- **Search all notes before defining anything:** `grep -rn "label{\(def\|thm\):" ~/mbahng-com --include="*.tex" | grep -i <keyword>`, and grep the term inside `\begin{definition}[...]` titles. If it exists, link it (notation.md §10, items 4, 13–14).
+- **Find each definition's home before writing it** (the define-once rule in [notes-dag.md](~/.claude/skills/_shared/notes-dag.md)): the minimal structure it needs, then the earliest note among this note and its ancestors that has that structure. If that's this note, write it here. If it's an ancestor that already has it, cite it. If it's an ancestor that lacks it, propose adding it there (note and section) instead of writing it here, and wait for the user. A special form useful here (ε-δ continuity on ℝ) becomes a theorem linked to the general definition, never a second definition. The same goes for results: prove each at the generality its hypotheses need, in the note where those hypotheses first make sense.
+- **Search all notes before defining anything:** `grep -rn "label{\(def\|thm\):" ~/mbahng-com --include="*.tex" | grep -i <keyword>`, and grep the term inside `\begin{definition}[...]` titles.
+- **Link only backward, per the DAG.** If the match is earlier in this note or in an ancestor note (§1), link it (notation.md §10, items 4, 13–14). If it's only in a later or non-ancestor note, linking it would be a forward reference, which the user strongly dislikes: state what you need here instead, or link it only in text that explicitly previews it ("we'll see in … that …"), and say which in the report. When the same result is in several citable notes, link the most general one, in the earliest note.
 - **If a prerequisite isn't in any note,** either state it briefly as a definition or result here (when it belongs in this note), or leave plain words and list it in the report as a missing definition.
 
 ## 3. Write
@@ -37,13 +41,13 @@ All shared with the other notes skills; read them before writing:
 
 ## 4. Verify
 
-1. **Lint:** `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check <file>`. Fix any finding in the text you added; leave findings in the user's existing text alone (mention them, or suggest `/clean-notes`).
+1. **Lint:** `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check <file>`; its `forward-link` findings are links against the DAG. Fix any finding in the text you added (a forward link you added is a bug unless it's an explicit preview); leave findings in the user's existing text alone (mention them, or suggest `/clean-notes`).
 2. **Build**, last, after all edits. Build per `~/mbahng-com/CLAUDE.md` §Builds: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE…` (runs from any directory). If it prints `skipped … another latexmk is running there`, the user's `-pvc` build owns that note: wait for its `paper.log` to update and read that instead of building. Then search the log for undefined references and `multiply defined` (log lines wrap; join them before searching).
 3. **Diff:** `git -C ~/mbahng-com diff <file>` should show only additions (plus any preamble lines you added on purpose).
 
 ## 5. Report
 
-Briefly: where the material went (file and section), the labels you created, prerequisites you linked (especially cross-note ones), missing definitions you couldn't link, and any step you're unsure of. Mention build artifacts that changed (e.g. `paper.pdf`). Don't commit unless asked.
+Briefly: where the material went (file and section), the labels you created, prerequisites you linked (especially cross-note ones, each from an ancestor note), any explicit previews of later notes, proposed dependencies with their reasons, missing definitions you couldn't link, and any step you're unsure of. Mention build artifacts that changed (e.g. `paper.pdf`). Don't commit unless asked.
 
 ## Gotchas
 

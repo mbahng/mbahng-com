@@ -13,6 +13,7 @@ The notes are the user's permanent reference: he learns each subject at the high
 - **Notation:** [notation.md](~/.claude/skills/_shared/notes-style/notation.md) §0–1 plus the topic's section, so proposed fixes use the user's symbols.
 - **Style:** [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §3–5, for what a complete definition, result, and proof look like in these notes.
 - **LaTeX in proposed fixes:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) (links, delimiters, operator macros), so a pasted fix is already clean.
+- **Note dependencies:** [notes-dag.md](~/.claude/skills/_shared/notes-dag.md), read for every audit. The audited note's ancestors there are the only notes it may rely on; every cross-note link and every proposed fix is judged against them.
 
 ## 1. Scope and mode
 
@@ -38,7 +39,10 @@ wc -l sec/*.tex                                                          # sizes
 sed -n '/\\include{/,$p' paper.tex | grep -v '\\include' | head          # content after the includes lands in the last section
 git log --format='%h %ad %s' --date=short -- . | head -20                # which parts were reworked recently
 grep -c 'undefined' paper.log                                            # the user's own build; never rebuild to check
+python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check . --kind forward-link --limit 0   # links against notes-dag.md
 ```
+
+Look the note up in notes-dag.md and list its ancestors before reading further.
 
 ### 2.2 Maturity map
 
@@ -53,10 +57,10 @@ Count empty proof environments and results stated with no proof per section; the
 ### 2.3 Structure
 
 These are in scope even though they aren't single-box math errors, because they decide whether the note works as a reference:
-- **Misplaced material:** text after the `\include`s in `paper.tex`, a subsection that renders under the wrong section, a topic filed in a section about something else.
-- **Duplicates:** the same definition or theorem stated twice, or two treatments of one topic (often an old version and a rewrite). Say which version to keep and whether the two contradict each other.
-- **Order:** results, definitions, or objects used before they're introduced, including a proof that cites a theorem from later in the note.
-- **Missing results:** theorems or objects the note relies on but never states. Before flagging, check the linked notes (the `\externaldocument` targets, via `search-notes` or grep); if the result is there, the fix is a `\hyperref`, not new material.
+- **Misplaced material:** text after the `\include`s in `paper.tex`, a subsection that renders under the wrong section, a topic filed in a section about something else, or material that depends on notes outside this note's ancestors and so belongs in a later note per notes-dag.md.
+- **Duplicates:** the same definition or theorem stated twice, or two treatments of one topic (often an old version and a rewrite). Say which version to keep and whether the two contradict each other. Across notes, apply the define-once rule in [notes-dag.md](~/.claude/skills/_shared/notes-dag.md): a definition or result restated here that an ancestor note already has, or that belongs at a more general structure in an ancestor, is a finding; propose citing the ancestor (stating the special form as a theorem if it's useful here), or moving it to its home note.
+- **Forward references against the DAG:** every link into a note that isn't an ancestor in notes-dag.md (the `forward-link` list from §2.1), and every result, definition, or object used before it's introduced in this note, including a proof that cites a theorem from later in the note. A link that only previews a later result is fine; one a step depends on is a finding, with a fix: state the needed result here, move the material to a note whose ancestors cover it, move the prerequisite earlier, or, when the dependency is genuine, propose adding it to notes-dag.md with the reason (the user decides; never assume it).
+- **Missing results:** theorems or objects the note relies on but never states. Before flagging, check its ancestor notes in notes-dag.md (via `search-notes` or grep); if the result is there, the fix is a `\hyperref`. If it's only in a later or non-ancestor note, it's missing for this note: propose stating it here or moving it to a common ancestor.
 - **Notation drift inside the note:** the same object under two names, or one symbol for several objects. Report it in one line per clash; it confuses the math but it isn't a math error.
 
 ### 2.4 Depth of the math check
@@ -76,7 +80,7 @@ For every result (theorem, lemma, corollary, proposition):
 
 For every proof:
 - **Every step follows.** Check each equality and inequality yourself. Watch for interchanged limits/sums/integrals without justification (name the theorem that would justify it: dominated or monotone convergence, Fubini/Tonelli, uniform convergence), division by something that could be zero, "WLOG" that loses generality, induction without a base case, ε-arguments with the quantifiers in the wrong order, formal manipulations valid only in finite dimensions (e.g. a matrix exponential applied to an unbounded operator), and "clearly" or "trivially" covering a real gap.
-- **Cited results apply:** each `\hyperref`ed or named result's hypotheses actually hold at the point it's used. Open the target to check.
+- **Cited results apply:** each `\hyperref`ed or named result's hypotheses actually hold at the point it's used, and it lives in an ancestor note or earlier in this note (notes-dag.md). Open the target to check.
 - **Circularity:** the proof doesn't use the result itself or something proved later from it.
 - **Completeness:** every case and direction is covered (both ⇒ and ⇐, all parts of a "Listed." statement, every item of a list of equivalent conditions).
 - **Unfinished:** empty proofs, "Trivial." for non-trivial steps, TBD, proofs that stop early.
@@ -102,7 +106,7 @@ Write the report to `~/explanations/audit-<note>[-<section>].md` (create the dir
 
 Survey reports, in this order:
 1. **Overall:** size, build state, and the maturity map.
-2. **Structure:** the §2.3 findings, each with `file:line` and a proposed fix (move, merge, delete, reorder, link).
+2. **Structure:** the §2.3 findings, forward references against the DAG first, each with `file:line` and a proposed fix (move, merge, delete, reorder, link to an ancestor).
 3. **Math findings:** by severity, as below, then Unsure.
 4. **Unfinished:** one summary line per section (counts and where), not one finding per empty proof.
 5. **Conventions:** at most a few lines (tabs, `\ref` instead of `\hyperref`, mismatched labels), routed to `clean-notes`.

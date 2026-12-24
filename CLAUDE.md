@@ -19,6 +19,7 @@ My personal Wikipedia: every subject I've learned, written at the highest rigor 
 ## Conventions and skills
 
 - **Notation and style** for all math are in `~/.claude/skills/_shared/notes-style/`: `notation.md` (symbols by subject, and §10 for the LaTeX source conventions: labels, `\hyperref` links, quotes, proof arrows, operator macros, delimiters, layout) and `style-guide.md` (structure and voice). Read them before writing or changing any math here.
+- **Note dependencies** are in `~/.claude/skills/_shared/notes-dag.md`: a note may cite only its ancestors there and earlier boxes in itself. No forward references, except text that explicitly previews a later result.
 - **Skills in this repo** (`.claude/skills/`):
   - `write-notes`: draft new sections, definitions, theorems, proofs.
   - `clean-notes`: labels, links, indentation, standard spellings; reports math mistakes.

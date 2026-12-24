@@ -65,3 +65,30 @@ repo = c.Repo('.', {'A/paper.tex': PREAMBLE % ('', '$a \\leq b$ $(\\Rightarrow)$
 for a, b in (('leq', 'geq'), ('Rightarrow', 'Leftarrow')):
   assert c.verify(repo, c.Repo('.', {'A/paper.tex': repo.files['A/paper.tex'].text.replace(a, b)}))
 print('all tests pass')
+
+# forward links against notes-dag.md
+dag = c.load_dag()
+if dag:
+  assert c.forward(dag, 'Math/Algebraic_Topology/paper.tex', 'Math/Differential_Geometry/paper.tex')
+  assert not c.forward(dag, 'Math/Stochastic_Processes/paper.tex', 'Math/Set_Theory/paper.tex')  # ancestor through Measure_Theory
+  assert not c.forward(dag, 'Math/Point_Set_Topology/paper.tex', 'Math/Abstract_Algebra/paper.tex')
+  assert not c.forward(dag, 'Math/Abstract_Algebra/paper.tex', 'Math/Point_Set_Topology/paper.tex')
+  assert not c.forward(dag, 'Math/Linear_Algebra/paper.tex', 'Math/Category_Theory/paper.tex')  # two-way
+  assert not c.forward(dag, 'Math/Category_Theory/paper.tex', 'Math/Stochastic_Processes/paper.tex')
+  assert not c.forward(dag, 'Statistics/Sampling/paper.tex', 'Math/Stochastic_Processes/paper.tex')  # Statistics builds on Math
+  assert c.forward(dag, 'Math/Probability_Theory/paper.tex', 'Statistics/Learning_Theory/paper.tex')
+  assert not c.forward(dag, 'Statistics/Optimization/paper.tex', 'Statistics/Sampling/paper.tex')  # mutual pair
+  assert not c.forward(dag, 'Statistics/Causal_Inference/paper.tex', 'Statistics/Information_Theory/paper.tex')
+  assert c.forward(dag, 'Statistics/Frequentist_Inference/paper.tex', 'Statistics/Bayesian_Inference/paper.tex')
+  assert not c.forward(dag, 'Statistics/RNN/paper.tex', 'Statistics/Learning_Theory/paper.tex')  # unlisted
+  assert not c.forward(dag, 'Math/Partial_Differential_Equations/paper.tex', 'Math/Ordinary_Differential_Equations/paper.tex')
+  assert not c.forward(dag, 'Math/Number_Theory/paper.tex', 'Math/Differential_Geometry/paper.tex')  # unlisted
+  assert c.forward(dag, 'Math/Differential_Geometry/paper.tex', 'Math/Stochastic_Processes/paper.tex')
+if dag:
+  assert not c.forward(dag, 'Computer_Science/Databases/paper.tex', 'Computer_Science/DSA/paper.tex')
+  assert not c.forward(dag, 'Computer_Science/C/paper.tex', 'Math/Linear_Algebra/paper.tex')
+  assert c.forward(dag, 'Computer_Science/C/paper.tex', 'Computer_Science/CPP/paper.tex')
+  assert c.forward(dag, 'Computer_Science/Quantum_Computing/paper.tex', 'Computer_Science/DSA/paper.tex')
+  assert not c.forward(dag, 'Computer_Science/Quantum_Computing/paper.tex', 'Math/Probability_Theory/paper.tex')
+  assert c.forward(dag, 'Math/Linear_Algebra/paper.tex', 'Computer_Science/Quantum_Computing/paper.tex')
+  assert c.forward(dag, 'Statistics/Learning_Theory/paper.tex', 'Computer_Science/DSA/paper.tex')

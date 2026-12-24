@@ -21,12 +21,14 @@ python3 $S fix PATH [--names <scratchpad>/names.json]  # dry run; add --apply to
 
 The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) ("LaTeX source conventions"); "standard N" below means item N there. The script checks items 1–10, except the `\P` spelling in item 9; apply item 11 (hand-sized delimiters) and `\P` by hand, only on lines you already edit. Items 12–15 are for writing new text: use 13 when repairing a cross-note link, but don't reflow or re-indent the user's paragraphs to meet 15. Read §10 before running the script, and §0–1 plus the topic's section before fixing a math typo, so a fix uses the user's symbols. When rewriting link text or vague prose, follow the voice in [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §8.
 
+The second standard is [notes-dag.md](~/.claude/skills/_shared/notes-dag.md): a note links only to earlier boxes in itself and to its ancestor notes. Read it before repairing or adding any link. Every link you write or redirect must point backward, and the script's `forward-link` finding reports the links that don't.
+
 ## Workflow
 
 1. **Scope.** Use the note the user names. If he doesn't name one, use the note of the current directory. Do the whole repo only when asked. If files in scope have uncommitted changes, tell the user before writing, because the two sets of changes would be mixed.
-2. **Check.** Run `check PATH` and keep the counts for the final report.
+2. **Check.** Run `check PATH` and keep the counts for the final report. Note the note's ancestors in notes-dag.md: they bound every link repair below.
 3. **Name what has no title.** Run `names`, writing to the scratchpad. Read each figure or box in its context and replace the suggestion with 2 to 5 words on what it shows (`fig:left-deep-join-plan`, not `fig:diagram-2`). Suggestions from captions are often cut off mid-phrase.
-4. **Fix.** Dry-run, read the log, then `--apply`. Read every `relink` line: the script relinks when exactly one label has the same name, so confirm it is the same concept.
+4. **Fix.** Dry-run, read the log, then `--apply`. Read every `relink` line: the script relinks when exactly one label has the same name, so confirm it is the same concept and that the target note is an ancestor; a relink into a later note trades a broken link for a forward one, so revert it and report the link instead.
 5. **Edit the rest by hand**, using the table below. Rerun `check` for current line numbers.
 6. **Verify** (below) and report.
 
@@ -34,7 +36,7 @@ The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notati
 
 | Kind | What to do |
 |---|---|
-| `broken-ref` | Search all notes for the concept, including under another name. If it exists, link it, adding an `\externaldocument` line if the prefix isn't declared. If it doesn't, keep the words, leave the link, and list it for the user as a missing definition. Never point it at something merely similar. |
+| `broken-ref` | Search all notes for the concept, including under another name. If it exists in this note before the link or in an ancestor note (notes-dag.md), link it (to the most general version, in the earliest note, per the define-once rule there), adding an `\externaldocument` line if the prefix isn't declared. If it exists only in a later or non-ancestor note, don't link there: report it as a forward reference, and if the note genuinely depends on it, propose the missing dependency with its reason (notes-dag.md). If it doesn't, keep the words, leave the link, and list it for the user as a missing definition. Never point it at something merely similar. |
 | `bare-ref` | Replace `Theorem \ref{thm:x}` or `\eqref{eq:x}` with a `\hyperref` in words. |
 | `vague-link` | Rewrite the link text to name the target. |
 | `hardcoded-number` | If it refers to these notes, find the target and link it. "By (5)" for a list item becomes the item's name, linked to its box. A numbered `\tag{1}` becomes a short name, or goes away if nothing uses it. Leave a book's own numbering (Folland, Munkres, exercise statements) and inline "(1) …, (2) …" lists. Outside exercise statements, name the book if the text doesn't. |
@@ -45,6 +47,7 @@ The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notati
 | `operator-review` | The note's preamble lacks the macro. Add the `\DeclareMathOperator` line that other notes use (search for it), then rerun `fix`. |
 | `unfinished` | Report only: empty proofs, "Trivial." proofs, empty captions, TBD. Never fill them in. |
 | `duplicate-label` | Rename one after checking which box each reference means. |
+| `forward-link` | A link into a note that isn't an ancestor in [notes-dag.md](~/.claude/skills/_shared/notes-dag.md). Report only, with whether the text explicitly previews a later result (allowed) or depends on it (to be reworked by the user). Don't relink or delete it. |
 | `not-included`, `missing-include`, `missing-external` | Report only. These may be drafts or retired notes. |
 
 ### Writing the link text
@@ -85,12 +88,12 @@ Example: "if $X \leq Y$ then $\mathbb{E}[X] \geq \mathbb{E}[Y]$", listed under M
 
 ## Verify
 
-1. `check PATH` again. Remaining findings should be ones you chose to leave.
+1. `check PATH` again. Remaining findings should be ones you chose to leave, and no `forward-link` may be one you introduced.
 2. `git diff --ignore-all-space` on the hand edits: only reference wording and the math typos you list changed.
 3. **Build.** Build per `~/mbahng-com/CLAUDE.md` §Builds: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE…` (runs from any directory; `--all` when a change touched many notes). If it prints `skipped … another latexmk is running there`, the user's `-pvc` build owns that note: wait for its `paper.log` to update and read that instead of building. Then search the log for undefined references and `multiply defined` (log lines wrap; join them before searching). The user may be editing at the same time, so re-read a line before changing it.
 4. Building rewrites tracked files such as `paper.pdf`. Mention them in the report.
 
-Report the counts before and after, what was left and why, and missing definitions. List every math typo you fixed as before → after with file and line, then the mistakes and unfinished proofs you only report. Don't commit unless asked.
+Report the counts before and after, what was left and why, missing definitions, and the `forward-link` findings grouped by target note, each marked as an explicit preview (fine) or a dependency. For each dependency, either propose a fix (state it locally, move it) or propose adding the dependency to notes-dag.md with the reason; the user decides. List every math typo you fixed as before → after with file and line, then the mistakes and unfinished proofs you only report. Don't commit unless asked.
 
 ## Gotchas
 
