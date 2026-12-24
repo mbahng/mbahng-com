@@ -1,6 +1,7 @@
 ---
 name: audit-notes
-description: Rigorously check the math in a section of the user's LaTeX notes: verify every step of every proof, find hypotheses that are used but not stated, definitions used before they're introduced, results that don't follow, wrong or missing counterexamples, and unfinished proofs. Reports findings with proposed fixes; doesn't edit. Use when the user asks to audit, check, verify, proofread the math of, or review the rigor of a note, section, proof, or theorem, or says they've finished a pass on a section. Not for formatting, labels or links (use clean-notes) or for writing new material (use write-notes).
+description: >-
+  Rigorously check the math in a section of the user's LaTeX notes: verify every step of every proof, find hypotheses that are used but not stated, definitions used before they're introduced, results that don't follow, wrong or missing counterexamples, and unfinished proofs. Reports findings with proposed fixes; doesn't edit. Use when the user asks to audit, check, verify, proofread the math of, or review the rigor of a note, section, proof, or theorem, or says he's finished a pass on a section. Not for formatting, labels or links (use clean-notes) or for writing new material (use write-notes).
 ---
 
 # Audit notes
@@ -11,10 +12,11 @@ The notes are the user's permanent reference: he learns each subject at the high
 
 - **Notation:** [notation.md](~/.claude/skills/_shared/notes-style/notation.md) §0–1 plus the topic's section, so proposed fixes use the user's symbols.
 - **Style:** [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §3–5, for what a complete definition, result, and proof look like in these notes.
+- **LaTeX in proposed fixes:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) (links, delimiters, operator macros), so a pasted fix is already clean.
 
 ## 1. Scope
 
-- Audit what the user names: a box, a proof, a section file, or a whole note. If unspecified, use the section the user is in or just edited. For a whole note, go section by section and report per section.
+- Audit what the user names: a box, a proof, a section file, or a whole note. If unspecified, use the section the user is in or just edited (a `sec/*.tex` with uncommitted changes in `git -C ~/mbahng-com status`), or ask. For a whole note, go section by section and report per section.
 - Read the note's preamble and every earlier section that the audited part depends on, so you know what's already been defined and proved, and in which setting (spaces, σ-finiteness, completeness, dimension, field).
 - For a large scope (a whole note, or a section with many long proofs), split the checking across subagents, one per section or group of proofs, each given the relevant definitions and the checklist below, and verify their findings yourself before reporting. Small scopes: do it directly.
 
@@ -53,7 +55,7 @@ Only report what you verified. If you suspect a problem but can't confirm it, li
 
 ## 4. Report
 
-Write the report to the scratchpad or `~/explanations/audit-<note>-<section>.md` when it's longer than a screen, and reply in the terminal with the path, the counts by severity, and the most serious finding in one sentence.
+Write the report to `~/explanations/audit-<note>-<section>.md` (create the directory if needed) when it's longer than a screen, and reply in the terminal with the path, the counts by severity, and the most serious finding in one sentence.
 
 For each finding:
 - `file:line` and the box's name and label;
@@ -69,3 +71,4 @@ Order findings by severity, then by position in the file. End with the list of b
 - **Exercise sections transcribed from textbooks** use the book's notation and numbering; audit the math, not the notation.
 - **Don't flag style** (voice, structure, notation choices) as math findings. At most, one line at the end.
 - **Match the note's setting.** A result that's false in general may be correct under a standing assumption stated earlier in the note; check for one before flagging.
+- **Older notes are rough** (Set_Theory, Number_Theory, Differential_Geometry, the ODE and DSA notes; see `~/mbahng-com/CLAUDE.md`). Report their empty or placeholder proofs as one summary line per section, not one finding each.

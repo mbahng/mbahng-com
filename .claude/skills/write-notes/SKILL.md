@@ -1,25 +1,26 @@
 ---
 name: write-notes
-description: Draft or extend a section of the user's LaTeX notes at ~/mbahng-com in their style: motivation, labeled definition/theorem/example boxes, proofs with justified steps, \hyperref links to prerequisites in the same or other notes, and the user's exact notation. Use when the user asks to write, draft, add, extend, or fill in a section, subsection, definition, theorem, proof, or example in their notes, or to turn an explanation into notes. Not for cleaning up existing notes (use clean-notes) or for explaining without writing to the notes (use explain).
+description: >-
+  Draft or extend a section of the user's LaTeX notes at ~/mbahng-com in his style: motivation, labeled definition/theorem/example boxes, proofs with justified steps, \hyperref links to prerequisites in the same or other notes, and his exact notation. Use when the user asks to write, draft, add, extend, or fill in a section, subsection, definition, theorem, proof, or example in his notes, or to turn an explanation into notes. Not for cleaning up existing notes (use clean-notes) or for explaining without writing to the notes (use explain).
 ---
 
 # Write notes
 
-The notes are the user's permanent reference (their "personal Wikipedia"): they learn each subject at the highest rigor once, then come back to the notes to recall derivations. So what goes in must be complete and rigorous at the level of the note, with no step a future reader would have to reconstruct. Write new material into the user's notes so it reads as if they wrote it: same structure, voice, notation, LaTeX conventions, and the same habit of linking every prerequisite to the note that defines it. The user's existing text stays as it is.
+The notes are the user's permanent reference (his "personal Wikipedia"): he learns each subject at the highest rigor once, then come back to the notes to recall derivations. So what goes in must be complete and rigorous at the level of the note, with no step a future reader would have to reconstruct. Write new material into the user's notes so it reads as if they wrote it: same structure, voice, notation, LaTeX conventions, and the same habit of linking every prerequisite to the note that defines it. The user's existing text stays as it is.
 
 ## References
 
 All shared with the other notes skills; read them before writing:
 - **Style:** [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §1–5 and §8 (shape, motivation, definitions, proofs, examples, voice); §6 for the field.
 - **Notation:** [notation.md](~/.claude/skills/_shared/notes-style/notation.md) §0–1 plus the topic's section.
-- **LaTeX source conventions:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) (labels and prefixes, `\hyperref` link text, cross-note prefixes, quotes, proof arrows, operator macros, "increasing", hand-sized delimiters, environments, layout). New text must already pass them.
+- **LaTeX source conventions:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md). New text must already pass every item.
 
 ## 1. Locate and read
 
 - **Find the target.** Each note is `<Subject>/<Note>/paper.tex` with sections in `sec/*.tex` pulled in by `\include`. If the user doesn't say where the material goes, pick the section where it fits logically and say where you put it.
 - **Read the surrounding section**, not just the insertion point: what has been defined so far, the running setting (spaces, hypotheses), the naming of objects, and how the section is paced.
 - **Read the note's preamble** (`paper.tex`) for its environments, macros, `\DeclareMathOperator`s, and `\externaldocument[prefix-]{…}` lines (notation.md §10, items 12–13).
-- **Calibrate to the user's level** in this subject (the "What I know" table in `~/dotfiles/claude/ME.md`): notes for subjects they're relearning at level 3 are dense and rigorous; don't pad them with basics.
+- **Calibrate to the user's level** in this subject (the "What I know" table in `~/dotfiles/claude/ME.md`): notes for subjects he's relearning at level 3 are dense and rigorous; don't pad them with basics.
 - **Check for uncommitted changes** in the files you'll touch (`git -C ~/mbahng-com status --short <file>`). If there are any, tell the user before writing, since the edits would mix.
 
 ## 2. Link instead of redefining
@@ -29,15 +30,15 @@ All shared with the other notes skills; read them before writing:
 
 ## 3. Write
 
-- **Shape:** motivating prose (never open with a bare box) → named, labeled box → "Note that…" remark → examples/counterexamples → next box. End on an example or a forward pointer, not a summary. Each box gets a Title-Case name and a `\label` on the next line, derived from the title.
-- **Proofs:** every step justified (one manipulation per line in `equation`/`align`, reasons in prose, `\tag`, or `\underbrace`); "Listed." for multi-part statements; named steps for long proofs. Never write "Trivial.", "it can be shown", or an empty proof. Check every step yourself before writing it down.
+- **Shape:** motivating prose (never open with a bare box) → named, labeled box → "Note that…" remark → examples/counterexamples → next box. End on an example or a forward pointer, not a summary. Each box gets a name (style-guide §3–4) and a label (§10 items 1–3).
+- **Proofs:** justified as in style-guide §4. Never write "Trivial.", "it can be shown", or an empty proof. Check every step yourself before writing it down.
 - **Counterexamples** for hypotheses that aren't obviously needed, verified to satisfy the other hypotheses.
 - **Scale:** for a single box, proof, or example, just write it. For a whole subsection or more, first show the outline (the list of boxes with their titles and one line each) and wait for the user's go-ahead.
 
 ## 4. Verify
 
 1. **Lint:** `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check <file>`. Fix any finding in the text you added; leave findings in the user's existing text alone (mention them, or suggest `/clean-notes`).
-2. **Build** in place with `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE`, run last, after all edits. It also builds linked notes that are out of date, so the user's `<space>s` in nvim is instant afterwards; never finish with an `-outdir` build or a copied PDF. It lists undefined links and skips a note that the user's editor is already building (`-pvc`). Search `paper.log` for `multiply defined` too (log lines wrap; join them before searching).
+2. **Build**, last, after all edits. Build per `~/mbahng-com/CLAUDE.md` §Builds: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE…` (runs from any directory). If it prints `skipped … another latexmk is running there`, the user's `-pvc` build owns that note: wait for its `paper.log` to update and read that instead of building. Then search the log for undefined references and `multiply defined` (log lines wrap; join them before searching).
 3. **Diff:** `git -C ~/mbahng-com diff <file>` should show only additions (plus any preamble lines you added on purpose).
 
 ## 5. Report

@@ -1,6 +1,7 @@
 ---
 name: clean-notes
-description: Clean up labels, links and indentation in the LaTeX notes at ~/mbahng-com. Labels every definition/theorem/example/figure box, makes labels kebab-case, repairs broken \hyperref links, replaces \ref, \eqref, hardcoded numbers and vague phrases like "this result" with descriptive \hyperref text, converts straight quotes, standardizes proof-direction arrows and operator macros (\Var), removes mixed tabs and spaces, and reports unfinished proofs and math mistakes. Use when the user asks to clean up, lint, tidy or standardize their notes, fix broken links/references/labels, or invokes /clean-notes. Not for writing proofs or rewriting the math.
+description: >-
+  Clean up labels, links and indentation in the LaTeX notes at ~/mbahng-com. Labels every definition/theorem/example/figure box, makes labels kebab-case, repairs broken \hyperref links, replaces \ref, \eqref, hardcoded numbers and vague phrases like "this result" with descriptive \hyperref text, converts straight quotes, standardizes proof-direction arrows and operator macros (\Var), removes mixed tabs and spaces, and reports unfinished proofs and math mistakes. Use when the user asks to clean up, lint, tidy or standardize his notes, fix broken links/references/labels, or invokes /clean-notes. Not for writing proofs or rewriting the math.
 ---
 
 # Clean notes
@@ -10,22 +11,22 @@ The script does the mechanical work and finds the rest. You make the edits that 
 ```bash
 S=~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py
 python3 $S check PATH                     # findings by kind; --kind K --limit 0 lists all of one kind
-python3 $S names PATH --out names.json    # boxes and figures with no usable title
-python3 $S fix PATH [--names names.json]  # dry run; add --apply to write
+python3 $S names PATH --out <scratchpad>/names.json    # boxes and figures with no usable title
+python3 $S fix PATH [--names <scratchpad>/names.json]  # dry run; add --apply to write
 ```
 
 `PATH` is a note, a subject folder, one `.tex` file, or the repo root. Labels are renamed only under `PATH`, but references to them are updated in every note, so other notes may show up in the diff.
 
 ## Standards
 
-The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) ("LaTeX source conventions"); "standard N" below means item N there. Items 1–11 are what this skill enforces. Items 12–15 are for writing new text: use 13 when repairing a cross-note link, but don't reflow or re-indent the user's paragraphs to meet 15. Read §10 before running the script, and §0–1 plus the topic's section before fixing a math typo, so a fix uses the user's symbols. When rewriting link text or vague prose, follow the voice in [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §8.
+The standards are [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) ("LaTeX source conventions"); "standard N" below means item N there. The script checks items 1–10, except the `\P` spelling in item 9; apply item 11 (hand-sized delimiters) and `\P` by hand, only on lines you already edit. Items 12–15 are for writing new text: use 13 when repairing a cross-note link, but don't reflow or re-indent the user's paragraphs to meet 15. Read §10 before running the script, and §0–1 plus the topic's section before fixing a math typo, so a fix uses the user's symbols. When rewriting link text or vague prose, follow the voice in [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §8.
 
 ## Workflow
 
-1. **Scope.** Use the note the user names. If they don't name one, use the note of the current directory. Do the whole repo only when asked. If files in scope have uncommitted changes, tell the user before writing, because the two sets of changes would be mixed.
+1. **Scope.** Use the note the user names. If he doesn't name one, use the note of the current directory. Do the whole repo only when asked. If files in scope have uncommitted changes, tell the user before writing, because the two sets of changes would be mixed.
 2. **Check.** Run `check PATH` and keep the counts for the final report.
 3. **Name what has no title.** Run `names`, writing to the scratchpad. Read each figure or box in its context and replace the suggestion with 2 to 5 words on what it shows (`fig:left-deep-join-plan`, not `fig:diagram-2`). Suggestions from captions are often cut off mid-phrase.
-4. **Fix.** Dry-run, read the log, then `--apply`. Read every `relink` line: the script relinks when exactly one label has the same name, so confirm it is the same concept. Line numbers shift after applying, so names files are single-use.
+4. **Fix.** Dry-run, read the log, then `--apply`. Read every `relink` line: the script relinks when exactly one label has the same name, so confirm it is the same concept.
 5. **Edit the rest by hand**, using the table below. Rerun `check` for current line numbers.
 6. **Verify** (below) and report.
 
@@ -75,12 +76,13 @@ Example: "if $X \leq Y$ then $\mathbb{E}[X] \geq \mathbb{E}[Y]$", listed under M
 
 1. `check PATH` again. Remaining findings should be ones you chose to leave.
 2. `git diff --ignore-all-space` on the hand edits: only reference wording and the math typos you list changed.
-3. **Build in place with the script**, so that the user's `<space>s` in nvim afterwards is instant: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE...`, or `--all` when a change touched many notes. It uses VimTeX's flags, also builds the linked notes that are out of date, and repeats until latexmk has nothing left to run. Never finish with a build that used `-outdir`, or by copying a PDF into the folder: the user's latexmk then finds old `.aux` and `.fdb_latexmk` files and compiles everything again. The script lists undefined links; search `paper.log` for `multiply defined` too.
-4. The script skips a note that the user's editor is already building (`-pvc`), since two builds corrupt each other's `.aux` files. That editor keeps the note up to date by itself. The user may also be editing at the same time, so re-read a line before changing it.
-5. Building rewrites tracked files such as `paper.pdf`. Mention them in the report.
+3. **Build.** Build per `~/mbahng-com/CLAUDE.md` §Builds: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py NOTE…` (runs from any directory; `--all` when a change touched many notes). If it prints `skipped … another latexmk is running there`, the user's `-pvc` build owns that note: wait for its `paper.log` to update and read that instead of building. Then search the log for undefined references and `multiply defined` (log lines wrap; join them before searching). The user may be editing at the same time, so re-read a line before changing it.
+4. Building rewrites tracked files such as `paper.pdf`. Mention them in the report.
 
 Report the counts before and after, what was left and why, and missing definitions. List every math typo you fixed as before → after with file and line, then the mistakes and unfinished proofs you only report. Don't commit unless asked.
 
-## If the script refuses to write
+## Gotchas
 
-It stops when a fix would change anything besides labels, reference targets, whitespace and the spellings in standards 7 to 9 (notation.md §10), or would add a broken link or duplicate label. That is a bug in the script or an unusual construct in the note. Find the cause; don't bypass the check. After editing the script, run `python3 scripts/test_clean_notes.py` from the skill folder and add a case for what broke.
+- **Never strip trailing spaces** or report them; they don't matter here and stripping them pollutes diffs.
+- **`names` files are single-use:** line numbers shift after `fix --apply`, so regenerate before reusing.
+- **If the script refuses to write**, it stops when a fix would change anything besides labels, reference targets, whitespace and the spellings in standards 7 to 9 (notation.md §10), or would add a broken link or duplicate label. That is a bug in the script or an unusual construct in the note. Find the cause; don't bypass the check. After editing the script, run `python3 scripts/test_clean_notes.py` from the skill folder and add a case for what broke.
