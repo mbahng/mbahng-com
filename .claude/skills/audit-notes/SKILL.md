@@ -81,7 +81,7 @@ For every result (theorem, lemma, corollary, proposition):
 For every proof:
 - **Every step follows.** Check each equality and inequality yourself. Watch for interchanged limits/sums/integrals without justification (name the theorem that would justify it: dominated or monotone convergence, Fubini/Tonelli, uniform convergence), division by something that could be zero, "WLOG" that loses generality, induction without a base case, ε-arguments with the quantifiers in the wrong order, formal manipulations valid only in finite dimensions (e.g. a matrix exponential applied to an unbounded operator), and "clearly" or "trivially" covering a real gap.
 - **Cited results apply:** each `\hyperref`ed or named result's hypotheses actually hold at the point it's used, and it lives in an ancestor note or earlier in this note (notes-dag.md). Open the target to check.
-- **Circularity:** the proof doesn't use the result itself or something proved later from it.
+- **Circularity:** the proof doesn't use the result itself or something proved later from it. **Exception: alternative proofs.** When a result has several proofs and the first one is self-contained, the extra proofs only show other arguments. Don't report circularity or forward references in them as findings; at most mention them in one line. Example: the second MCT proof cites Fatou, whose first proof uses MCT. The user said he doesn't care, since MCT is already proved without that dependency.
 - **Completeness:** every case and direction is covered (both ⇒ and ⇐, all parts of a "Listed." statement, every item of a list of equivalent conditions).
 - **Unfinished:** empty proofs, "Trivial." for non-trivial steps, TBD, proofs that stop early.
 
