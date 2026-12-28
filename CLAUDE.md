@@ -24,6 +24,7 @@ My personal Wikipedia: every subject I've learned, written at the highest rigor 
   - `write-notes`: draft new sections, definitions, theorems, proofs.
   - `clean-notes`: labels, links, indentation, standard spellings; reports math mistakes.
   - `audit-notes`: review a note or section: survey a whole note (how finished each part is, misplaced or duplicated material, missing prerequisites) and check the math rigorously; reports only. Use it for any "go over / review / what state is this in" request.
+  - `fresh-build`: rebuild one note from scratch when its build state is corrupt (errors in `paper.out`/`.aux`, every reference undefined): stops my `-pvc` in that folder, deletes the build files, rebuilds, verifies the log.
 - Finding results across notes from any repo is the global `search-notes` skill; explaining is `explain`.
 
 ## Pulling and pushing

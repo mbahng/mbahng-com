@@ -65,6 +65,7 @@ Use the theorem's usual name if it has one, otherwise its claim in a few words. 
 
 `check` reads the source, so it only sees labels that don't exist. A `??` (or `Reference ... undefined` in `paper.log`) has one of these causes; work through them in order:
 
+0. **Nearly everything undefined** (every `\hyperref` and `LastPage`, or errors at `paper.out`/`.aux`) means corrupt build state, not broken labels: use the `fresh-build` skill instead.
 1. **List the undefined references** from the note's `paper.log`: `Reference `<prefix>-<label>' on page N undefined`. Log lines wrap at 79 characters, so join them before searching. If the user is compiling the note, his `-pvc` keeps this log current; don't rebuild it to get one.
 2. **Missing or renamed label.** Run `check NOTE --kind broken-ref` (and `--kind missing-external`). Every undefined reference it lists is a real broken link: fix it per the `broken-ref` row above.
 3. **Stale linked note.** If the label exists in the linked note's source, that note's `.aux` is missing or older than its `.tex` (after a pull, a fresh clone, or a relabel in that note; see `~/mbahng-com/CLAUDE.md` §Traps). Build the linked note: `python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/build_notes.py <Subject>/<LinkedNote>`. latexmk tracks linked `.aux` files, so the user's `-pvc` on the citing note reruns by itself when the linked `.aux` changes; if nobody is compiling the citing note, build it too.
