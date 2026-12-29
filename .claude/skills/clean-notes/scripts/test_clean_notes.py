@@ -66,7 +66,7 @@ for a, b in (('leq', 'geq'), ('Rightarrow', 'Leftarrow')):
   assert c.verify(repo, c.Repo('.', {'A/paper.tex': repo.files['A/paper.tex'].text.replace(a, b)}))
 print('all tests pass')
 
-# forward links against notes-dag.md
+# forward links against knowledge-dag.md
 dag = c.load_dag()
 if dag:
   assert c.forward(dag, 'Math/Algebraic_Topology/paper.tex', 'Math/Differential_Geometry/paper.tex')

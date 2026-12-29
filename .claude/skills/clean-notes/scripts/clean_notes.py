@@ -465,11 +465,11 @@ def suggestions(repo, note, ref):
   return list(dict.fromkeys(exact)), [x[1:] for x in sorted(near, reverse=True)[:3]]
 
 
-DAG_FILE = os.path.expanduser('~/.claude/skills/_shared/notes-dag.md')
+DAG_FILE = os.path.expanduser('~/.claude/skills/_shared/knowledge-dag.md')
 
 
 def load_dag(path=DAG_FILE):
-  """{'Subject/Note': set of ancestors} from the `- Subject/Note: parents` lines of notes-dag.md. A parent `*` means every note may be cited from it and may cite it; `Subject/*` means every listed note of that subject. {} if the file is missing."""
+  """{'Subject/Note': set of ancestors} from the `- Subject/Note: parents` lines of knowledge-dag.md. A parent `*` means every note may be cited from it and may cite it; `Subject/*` means every listed note of that subject. {} if the file is missing."""
   try:
     text = open(path).read()
   except OSError:
@@ -495,7 +495,7 @@ def load_dag(path=DAG_FILE):
 
 
 def forward(dag, src, dst):
-  """True if note `src` citing note `dst` goes against notes-dag.md. Notes the file doesn't list are unconstrained."""
+  """True if note `src` citing note `dst` goes against knowledge-dag.md. Notes the file doesn't list are unconstrained."""
   def name(main):
     parts = main.replace(os.sep, '/').split('/')
     return '/'.join(parts[:2]) if len(parts) > 2 else None
@@ -567,7 +567,7 @@ def lint(repo, picked):
           continue
         hit = repo.resolve(note, ref)
         if hit and n in note.included and forward(dag, main, hit[0]):
-          add('forward-link', n, f, m.start(), f'{ref} points into {hit[0]}, which is not an ancestor of this note in notes-dag.md | ' + excerpt(f, m.start()))
+          add('forward-link', n, f, m.start(), f'{ref} points into {hit[0]}, which is not an ancestor of this note in knowledge-dag.md | ' + excerpt(f, m.start()))
         if not hit and n in note.included:
           exact, near = suggestions(repo, note, ref)
           def show(c):

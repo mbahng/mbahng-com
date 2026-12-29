@@ -10,10 +10,11 @@ The notes are the user's permanent reference: he learns each subject at the high
 
 ## References
 
-- **Notation:** [notation.md](~/.claude/skills/_shared/notes-style/notation.md) §0–1 plus the topic's section, so proposed fixes use the user's symbols.
-- **Style:** [style-guide.md](~/.claude/skills/_shared/notes-style/style-guide.md) §3–5, for what a complete definition, result, and proof look like in these notes.
-- **LaTeX in proposed fixes:** [notation.md §10](~/.claude/skills/_shared/notes-style/notation.md) (links, delimiters, operator macros), so a pasted fix is already clean.
-- **Note dependencies:** [notes-dag.md](~/.claude/skills/_shared/notes-dag.md), read for every audit. The audited note's ancestors there are the only notes it may rely on; every cross-note link and every proposed fix is judged against them.
+- **Notation:** [notation.md](~/.claude/skills/_shared/notation.md) §0–1 plus the topic's section, so proposed fixes use the user's symbols.
+- **Style:** [style.md](~/.claude/skills/_shared/style.md) §3–5, for what a complete definition, result, and proof look like in these notes.
+- **LaTeX in proposed fixes:** [notation.md §10](~/.claude/skills/_shared/notation.md) (links, delimiters, operator macros), so a pasted fix is already clean.
+- **Finding and citing boxes:** [notes.md](~/.claude/skills/_shared/notes.md) (layout, grep recipe, citation format, reading traps), for every cited result you open.
+- **Note dependencies:** [knowledge-dag.md](~/.claude/skills/_shared/knowledge-dag.md), read for every audit. The audited note's ancestors there are the only notes it may rely on; every cross-note link and every proposed fix is judged against them.
 
 ## 1. Scope and mode
 
@@ -26,7 +27,7 @@ Pick the mode from the request:
 
 - If nothing is named, use the note in the working directory, or the section the user just edited (a `sec/*.tex` with uncommitted changes in `git -C ~/mbahng-com status`). Ask only if neither works.
 - Read the note's preamble and every earlier section the checked part depends on, so you know what's already defined and proved, and in which setting (spaces, σ-finiteness, completeness, dimension, field).
-- For a large scope, the main session does the survey itself (§2 needs the whole note in view), and splits the step-by-step math check across subagents, one per section or group of long proofs. Give each one the relevant definitions and the §3 checklist, and verify their findings yourself before reporting. Small scopes: do everything directly.
+- For a large scope, the main session does the survey itself (§2 needs the whole note in view), and splits the step-by-step math check across `proof-checker` agents, one per section or group of long proofs, each given the file and line range and nothing else: the agent already reads this skill's §3 checklist and severity table, the setting, and every cited box. Verify their findings yourself before reporting. Small scopes: do everything directly; you didn't write the notes, so the main session is already an independent referee and the agent would only add overhead.
 
 ## 2. Survey (whole note)
 
@@ -39,10 +40,10 @@ wc -l sec/*.tex                                                          # sizes
 sed -n '/\\include{/,$p' paper.tex | grep -v '\\include' | head          # content after the includes lands in the last section
 git log --format='%h %ad %s' --date=short -- . | head -20                # which parts were reworked recently
 grep -c 'undefined' paper.log                                            # the user's own build; never rebuild to check
-python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check . --kind forward-link --limit 0   # links against notes-dag.md
+python3 ~/mbahng-com/.claude/skills/clean-notes/scripts/clean_notes.py check . --kind forward-link --limit 0   # links against knowledge-dag.md
 ```
 
-Look the note up in notes-dag.md and list its ancestors before reading further.
+Look the note up in knowledge-dag.md and list its ancestors before reading further.
 
 ### 2.2 Maturity map
 
@@ -57,10 +58,10 @@ Count empty proof environments and results stated with no proof per section; the
 ### 2.3 Structure
 
 These are in scope even though they aren't single-box math errors, because they decide whether the note works as a reference:
-- **Misplaced material:** text after the `\include`s in `paper.tex`, a subsection that renders under the wrong section, a topic filed in a section about something else, or material that depends on notes outside this note's ancestors and so belongs in a later note per notes-dag.md.
-- **Duplicates:** the same definition or theorem stated twice, or two treatments of one topic (often an old version and a rewrite). Say which version to keep and whether the two contradict each other. Across notes, apply the define-once rule in [notes-dag.md](~/.claude/skills/_shared/notes-dag.md): a definition or result restated here that an ancestor note already has, or that belongs at a more general structure in an ancestor, is a finding; propose citing the ancestor (stating the special form as a theorem if it's useful here), or moving it to its home note.
-- **Forward references against the DAG:** every link into a note that isn't an ancestor in notes-dag.md (the `forward-link` list from §2.1), and every result, definition, or object used before it's introduced in this note, including a proof that cites a theorem from later in the note. A link that only previews a later result is fine; one a step depends on is a finding, with a fix: state the needed result here, move the material to a note whose ancestors cover it, move the prerequisite earlier, or, when the dependency is genuine, propose adding it to notes-dag.md with the reason (the user decides; never assume it).
-- **Missing results:** theorems or objects the note relies on but never states. Before flagging, check its ancestor notes in notes-dag.md (via `search-notes` or grep); if the result is there, the fix is a `\hyperref`. If it's only in a later or non-ancestor note, it's missing for this note: propose stating it here or moving it to a common ancestor.
+- **Misplaced material:** text after the `\include`s in `paper.tex`, a subsection that renders under the wrong section, a topic filed in a section about something else, or material that depends on notes outside this note's ancestors and so belongs in a later note per knowledge-dag.md.
+- **Duplicates:** the same definition or theorem stated twice, or two treatments of one topic (often an old version and a rewrite). Say which version to keep and whether the two contradict each other. Across notes, apply the define-once rule in [knowledge-dag.md](~/.claude/skills/_shared/knowledge-dag.md): a definition or result restated here that an ancestor note already has, or that belongs at a more general structure in an ancestor, is a finding; propose citing the ancestor (stating the special form as a theorem if it's useful here), or moving it to its home note.
+- **Forward references against the DAG:** every link into a note that isn't an ancestor in knowledge-dag.md (the `forward-link` list from §2.1), and every result, definition, or object used before it's introduced in this note, including a proof that cites a theorem from later in the note. A link that only previews a later result is fine; one a step depends on is a finding, with a fix: state the needed result here, move the material to a note whose ancestors cover it, move the prerequisite earlier, or, when the dependency is genuine, propose adding it to knowledge-dag.md with the reason (the user decides; never assume it).
+- **Missing results:** theorems or objects the note relies on but never states. Before flagging, check its ancestor notes in knowledge-dag.md (via `search-notes` or grep); if the result is there, the fix is a `\hyperref`. If it's only in a later or non-ancestor note, it's missing for this note: propose stating it here or moving it to a common ancestor.
 - **Notation drift inside the note:** the same object under two names, or one symbol for several objects. Report it in one line per clash; it confuses the math but it isn't a math error.
 
 ### 2.4 Depth of the math check
@@ -80,7 +81,7 @@ For every result (theorem, lemma, corollary, proposition):
 
 For every proof:
 - **Every step follows.** Check each equality and inequality yourself. Watch for interchanged limits/sums/integrals without justification (name the theorem that would justify it: dominated or monotone convergence, Fubini/Tonelli, uniform convergence), division by something that could be zero, "WLOG" that loses generality, induction without a base case, ε-arguments with the quantifiers in the wrong order, formal manipulations valid only in finite dimensions (e.g. a matrix exponential applied to an unbounded operator), and "clearly" or "trivially" covering a real gap.
-- **Cited results apply:** each `\hyperref`ed or named result's hypotheses actually hold at the point it's used, and it lives in an ancestor note or earlier in this note (notes-dag.md). Open the target to check. **This applies to results you cite in proposed fixes too.** A fix for Generalized Vitali (any $(X, \Sigma, \mu)$) used the $\delta$-piece decomposition lemma, which is proved only for Lebesgue measure on $\mathbb{R}$, and had to be withdrawn.
+- **Cited results apply:** each `\hyperref`ed or named result's hypotheses actually hold at the point it's used, and it lives in an ancestor note or earlier in this note (knowledge-dag.md). Open the target to check. **This applies to results you cite in proposed fixes too.** A fix for Generalized Vitali (any $(X, \Sigma, \mu)$) used the $\delta$-piece decomposition lemma, which is proved only for Lebesgue measure on $\mathbb{R}$, and had to be withdrawn.
 - **Circularity:** the proof doesn't use the result itself or something proved later from it. **Exception: alternative proofs.** When a result has several proofs and the first one is self-contained, the extra proofs only show other arguments. Don't report circularity or forward references in them as findings; at most mention them in one line. Example: the second MCT proof cites Fatou, whose first proof uses MCT. The user said he doesn't care, since MCT is already proved without that dependency.
 - **Completeness:** every case and direction is covered (both ⇒ and ⇐, all parts of a "Listed." statement, every item of a list of equivalent conditions).
 - **Unfinished:** empty proofs, "Trivial." for non-trivial steps, TBD, proofs that stop early.
@@ -102,7 +103,7 @@ Only report what you verified. If you suspect a problem but can't confirm it, li
 
 ## 4. Report
 
-Write the report to `~/explanations/audit-<note>[-<section>].md` (create the directory if needed) when it's longer than a screen. In the terminal, give the path, the counts by severity, the maturity map in a few lines (survey mode), and the most serious finding in one sentence.
+Write the report to `audit-<note>[-<section>].explanation.md` in the session's primary working directory (the directory Claude Code was started in; the suffix is globally gitignored, so it can't be committed to this public repo) when it's longer than a screen. In the terminal, give the path, the counts by severity, the maturity map in a few lines (survey mode), and the most serious finding in one sentence.
 
 Survey reports, in this order:
 1. **Overall:** size, build state, and the maturity map.
