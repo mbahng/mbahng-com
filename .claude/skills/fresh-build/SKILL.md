@@ -8,6 +8,8 @@ description: >-
 
 A note's build state is corrupt when LaTeX errors point at generated files (`paper.out`, `paper.aux`, `sec/*.aux`) or when *every* reference reads undefined. Rebuilding on top of that state doesn't help; deleting it and building once from nothing does. This needs the user's `-pvc` stopped first, because two builds in one folder corrupt each other's `.aux` files (`~/mbahng-com/CLAUDE.md` §Builds), which is usually how the state got corrupt in the first place.
 
+Run this in the main session, not a subagent. The output is small: `build_notes.py` captures latexmk's output and prints one summary line per note, and verification is `grep -c`. Killing the user's `-pvc` is a decision the main session should own. And both ways this fails (a source error, or undefined references into a linked note that need `clean-notes`) lead straight into the next task, so the diagnosis belongs in the main context.
+
 Progress:
 - [ ] 1. Diagnose
 - [ ] 2. Stop the `-pvc` in that folder
