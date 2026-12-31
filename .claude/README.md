@@ -43,3 +43,11 @@ These load only in sessions started inside `~/mbahng-com`. It has no project age
 4. *Why not an agent.* There is no context to protect: `build_notes.py` captures latexmk's output and prints one line per note, and verification is `grep -c`. An agent would cost more context loading its brief than the build produces, and would act on my process out of sight.
 
 <p align="center"><img src="diagrams/fresh-build.png" width="546" alt="fresh-build delegation diagram"></p>
+
+## Agents
+
+None yet.
+
+## Docs
+
+None yet. Detailed write-ups live in `docs/`; list each file here with a one-line summary.
